@@ -5,11 +5,11 @@ globals:
     any: true
   jit:
     any: true
+  assert:
+    any: true
   describe:
     any: true
   it:
     any: true
   before_each:
-    any: true
-  t:
     any: true
