@@ -1,6 +1,6 @@
 return {
 	default = {
 		lua = "nlua",
-		lpath = "lua/?.lua;lua/?/init.lua",
+		lpath = "lua/?.lua;lua/?/init.lua;./?.lua",
 	},
 }
