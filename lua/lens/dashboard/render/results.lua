@@ -27,9 +27,10 @@ local function query_line(query, language, range, width)
 	)
 	local line = util.pad(prefix .. body, room) .. right
 
+	local clock = #line - #right + #language.label + 2
 	local hls = {
 		{ line = 1, col = 1, end_col = 1 + #icons.prompt, group = "LensMuted" },
-		{ line = 1, col = #line - #right, end_col = #line, group = "LensMuted" },
+		{ line = 1, col = clock, end_col = clock + #icons.clock, group = "LensMuted" },
 	}
 	if empty then
 		hls[#hls + 1] = { line = 1, col = #prefix, end_col = #prefix + #body, group = "LensMuted" }

@@ -12,15 +12,18 @@ local util = require("lens.core.util")
 
 local M = {}
 
+local RANGES = { "5m", "15m", "30m", "1h", "4h", "12h", "24h", "7d", "30d", "all" }
+
 ---@param text string
 ---@param language string
-local function search(text, language)
-	if text == (state.view.query or "") and language == M.language().name then
+---@param range string
+local function search(text, language, range)
+	if text == (state.view.query or "") and language == M.language().name and range == M.range() then
 		return M.run()
 	end
 
 	local view = vim.deepcopy(state.view)
-	view.name, view.key, view.query, view.language = nil, nil, text, language
+	view.name, view.key, view.query, view.language, view.range = nil, nil, text, language, range
 	M.switch_view(view)
 end
 
@@ -87,7 +90,7 @@ function M.edit_query()
 			return query.candidates({ language = M.language(), records = records, known = {} }, arglead, before)
 		end,
 		on_submit = function(text)
-			search(vim.trim(text), M.language().name)
+			search(vim.trim(text), M.language().name, M.range())
 		end,
 	})
 end
@@ -119,7 +122,21 @@ function M.pick_history()
 		end,
 	}, function(entry)
 		if entry then
-			search(entry.query, entry.language)
+			search(entry.query, entry.language, M.range())
+		end
+	end)
+end
+
+function M.pick_range()
+	vim.ui.select(RANGES, {
+		prompt = "Time range",
+		format_item = function(range)
+			local mark = range == M.range() and icons.dot or " "
+			return mark .. " " .. range
+		end,
+	}, function(range)
+		if range then
+			search(state.view.query or "", M.language().name, range)
 		end
 	end)
 end
