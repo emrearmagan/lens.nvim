@@ -1,14 +1,28 @@
 local config = require("lens.config")
+local history = require("lens.core.storage.history")
 local icons = require("lens.ui.icons")
 local prompt = require("lens.ui.prompt")
 local providers = require("lens.providers")
 local query = require("lens.completion.query")
 local state = require("lens.dashboard.state")
+local statusline = require("lens.ui.statusline")
 local time = require("lens.core.logs.time")
 local ui = require("lens.ui.util")
 local util = require("lens.core.util")
 
 local M = {}
+
+---@param text string
+---@param language string
+local function search(text, language)
+	if text == (state.view.query or "") and language == M.language().name then
+		return M.run()
+	end
+
+	local view = vim.deepcopy(state.view)
+	view.name, view.key, view.query, view.language = nil, nil, text, language
+	M.switch_view(view)
+end
 
 ---@return LensLanguage
 function M.language()
@@ -33,7 +47,9 @@ function M.run()
 	local range, err = time.resolve(M.range())
 	state.result = err
 	if range then
-		providers.get(state.source.type).search(state.source, {
+		local typed = not state.view.name
+		local name = state.source.name
+		local req = {
 			query = state.view.query or "",
 			language = M.language().name,
 			filters = state.view.filters or {},
@@ -41,9 +57,18 @@ function M.run()
 			sort = state.view.sort or "desc",
 			size = config.options.page_size,
 			target = state.view.target,
-		}, function(serr, result)
+		}
+		providers.get(state.source.type).search(state.source, req, function(serr, result)
 			if id == state.search_id then
 				state.result = result or serr
+				if typed then
+					history.add({
+						query = req.query,
+						source = name,
+						language = req.language,
+						total = result and result.total,
+					})
+				end
 				require("lens.dashboard").render()
 			end
 		end)
@@ -62,16 +87,41 @@ function M.edit_query()
 			return query.candidates({ language = M.language(), records = records, known = {} }, arglead, before)
 		end,
 		on_submit = function(text)
-			text = vim.trim(text)
-			if text == (state.view.query or "") then
-				return M.run()
-			end
-
-			local view = vim.deepcopy(state.view)
-			view.name, view.key, view.query = nil, nil, text
-			M.switch_view(view)
+			search(vim.trim(text), M.language().name)
 		end,
 	})
+end
+
+function M.pick_history()
+	local entries = vim.tbl_filter(function(entry)
+		return entry.source == state.source.name
+	end, history.list())
+	if #entries == 0 then
+		return statusline.notify("No searches yet")
+	end
+
+	local width, digits = 0, 0
+	for _, entry in ipairs(entries) do
+		width = math.max(width, ui.width(entry.query))
+		digits = math.max(digits, #(entry.total and ui.commas(entry.total) or ""))
+	end
+
+	vim.ui.select(entries, {
+		prompt = "Recent searches",
+		format_item = function(entry)
+			local total = entry.total and ui.commas(entry.total) or ""
+			return string.format(
+				"%s   %s   %s",
+				ui.pad(entry.query, math.min(width, 50)),
+				string.rep(" ", digits - #total) .. total,
+				time.ago(entry.time)
+			)
+		end,
+	}, function(entry)
+		if entry then
+			search(entry.query, entry.language)
+		end
+	end)
 end
 
 ---@param view LensViewConfig

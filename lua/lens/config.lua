@@ -91,7 +91,6 @@ M.defaults = {
 			time_range = "t",
 			source = "s",
 			target = "gi",
-			language = "gl",
 			sort = "S",
 			follow = "F",
 			trace = "T",

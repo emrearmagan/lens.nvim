@@ -34,4 +34,12 @@ describe("time", function()
 		assert.matches("%.123$", time.format(1766937104123, "%H:%M:%S.%L"))
 		assert.are.equal("2025-12-28T15:51:44.123Z", time.iso(1766937104123))
 	end)
+
+	it("says how long ago", function()
+		local now = 1766937104000
+		assert.are.equal("just now", time.ago(now - 30000, now))
+		assert.are.equal("5m ago", time.ago(now - 5 * 60000, now))
+		assert.are.equal("2h ago", time.ago(now - 2 * 3600000, now))
+		assert.are.equal("3d ago", time.ago(now - 3 * 86400000, now))
+	end)
 end)

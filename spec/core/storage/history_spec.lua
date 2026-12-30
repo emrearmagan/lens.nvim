@@ -12,16 +12,21 @@ describe("history", function()
 	end)
 
 	it("keeps searches newest first, once per source", function()
-		history.add({ query = "level: error", source = "vl", language = "logsql" })
+		history.add({ query = "level: error", source = "vl", language = "logsql", total = 3 })
 		history.add({ query = "status: 500", source = "vl", language = "logsql" })
-		history.add({ query = "level: error", source = "es", language = "kql" })
-		history.add({ query = "level: error", source = "vl", language = "logsql" })
+		history.add({ query = "level: error", source = "es", language = "kql", total = 10 })
+		history.add({ query = "level: error", source = "vl", language = "logsql", total = 5 })
 		history.add({ query = "  ", source = "vl", language = "logsql" })
 
+		local list = history.list()
+		for _, entry in ipairs(list) do
+			assert.is_number(entry.time)
+			entry.time = nil
+		end
 		assert.are.same({
-			{ query = "level: error", source = "vl", language = "logsql" },
-			{ query = "level: error", source = "es", language = "kql" },
+			{ query = "level: error", source = "vl", language = "logsql", total = 5 },
+			{ query = "level: error", source = "es", language = "kql", total = 10 },
 			{ query = "status: 500", source = "vl", language = "logsql" },
-		}, history.list())
+		}, list)
 	end)
 end)

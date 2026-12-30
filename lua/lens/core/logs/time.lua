@@ -8,6 +8,7 @@
 --   time.resolve(spec)       a range like "15m" to { from, to, label }
 --   time.format(ms, fmt)     local time with strftime, plus %L for ms
 --   time.iso(ms)             UTC, like 2026-01-02T10:00:00.000Z
+--   time.ago(ms)             how long ago, like "2h ago"
 --
 -- Ranges:
 --   "15m", "7d", "all"
@@ -124,6 +125,22 @@ end
 function M.now()
 	local sec, usec = vim.uv.gettimeofday()
 	return sec * 1000 + math.floor(usec / 1000)
+end
+
+---@param ms integer
+---@param now? integer
+---@return string
+function M.ago(ms, now)
+	local seconds = ((now or M.now()) - ms) / 1000
+	if seconds < 60 then
+		return "just now"
+	elseif seconds < 3600 then
+		return math.floor(seconds / 60) .. "m ago"
+	elseif seconds < 86400 then
+		return math.floor(seconds / 3600) .. "h ago"
+	end
+
+	return math.floor(seconds / 86400) .. "d ago"
 end
 
 ---Reads a timestamp that starts at `init`. Times without a zone are local time.

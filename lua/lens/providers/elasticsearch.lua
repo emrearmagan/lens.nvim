@@ -164,6 +164,7 @@ local function search_body(source, req)
 	return {
 		size = req.size,
 		from = req.cursor or 0,
+		track_total_hits = true,
 		sort = { { [field] = { order = req.sort, unmapped_type = "boolean" } } },
 		query = { bool = { must = clause and { clause } or {}, filter = filter, must_not = must_not } },
 	}
@@ -269,8 +270,6 @@ function M.search(source, req, on_done)
 			records[#records + 1] = to_record(source, hit)
 		end
 
-		-- TODO: Past 10,000 hits Elasticsearch stops counting and sends relation = "gte",
-		-- so `total` is only a lower bound. Show it as "100+" pages some day.
 		local total = (data.hits.total or {}).value
 		local from = req.cursor or 0
 		local nxt = from + #records

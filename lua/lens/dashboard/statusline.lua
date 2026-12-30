@@ -1,7 +1,19 @@
 local bar = require("lens.ui.statusline")
 local state = require("lens.dashboard.state")
+local util = require("lens.ui.util")
 
 local M = {}
+
+---@param result LensResult
+---@return string
+local function count(result)
+	local shown = util.commas(#result.records)
+	if result.total and result.total > #result.records then
+		return shown .. " of " .. util.commas(result.total)
+	end
+
+	return shown
+end
 
 ---@param source LensSource
 ---@return LensSegment[]
@@ -32,8 +44,13 @@ local function render()
 	local result = state.result
 	if not result then
 		right[#right + 1] = { bar.spinner() .. " searching", "LensFooterActive" }
-	elseif type(result) == "table" and result.warning then
-		right[#right + 1] = { result.warning, "LensFooterWarn" }
+	elseif type(result) == "table" then
+		if result.warning then
+			right[#right + 1] = { result.warning, "LensFooterWarn" }
+		end
+		if #result.records > 0 then
+			right[#right + 1] = { count(result) }
+		end
 	end
 	right[#right + 1] = { source.name, "LensFooterActive" }
 	if state.view.target then

@@ -7,6 +7,7 @@ local M = {}
 ---@type LensHelpItem[]
 local KEYS = {
 	{ "ui.search", "Edit the query", controller.edit_query },
+	{ "logs.history", "Recent searches", controller.pick_history },
 	{ "ui.refresh_view", "Run the search again", controller.run },
 	{ "logs.source", "Switch source", controller.pick_source },
 	{ "ui.next_view", "Next view", util.partial(controller.cycle_view, 1) },

@@ -49,6 +49,13 @@ function M.pad(s, width)
 	return s .. string.rep(" ", width - w)
 end
 
+---@param n integer
+---@return string
+function M.commas(n)
+	local s = tostring(n):reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	return (s:gsub("^,", ""))
+end
+
 ---@param s string
 ---@return string
 function M.oneline(s)

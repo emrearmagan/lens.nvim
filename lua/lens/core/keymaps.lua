@@ -40,7 +40,6 @@ local config = require("lens.config")
 ---@field time_range? LensKeymapValue
 ---@field source? LensKeymapValue
 ---@field target? LensKeymapValue
----@field language? LensKeymapValue
 ---@field sort? LensKeymapValue
 ---@field follow? LensKeymapValue
 ---@field trace? LensKeymapValue
@@ -73,7 +72,6 @@ local config = require("lens.config")
 ---| "logs.time_range"
 ---| "logs.source"
 ---| "logs.target"
----| "logs.language"
 ---| "logs.sort"
 ---| "logs.follow"
 ---| "logs.trace"
