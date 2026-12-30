@@ -1,0 +1,89 @@
+---@diagnostic disable: need-check-nil
+local providers = require("lens.providers")
+local support = require("spec.support.providers")
+
+local call, last, req, search, serve = support.call, support.last, support.req, support.search, support.serve
+
+after_each(support.restore)
+
+describe("victorialogs", function()
+	local source = { name = "vl", type = "victorialogs", url = "http://vl:9428" }
+	it("builds LogsQL with filters, sort and paging", function()
+		serve(function()
+			return 200, ""
+		end)
+		local function query(extra)
+			search("victorialogs", source, extra)
+			return last().form.query
+		end
+		assert.are.equal(
+			'(error) service:="api" -level:="debug" | sort by (_time) desc | offset 20 | limit 10',
+			query({
+				query = "error",
+				cursor = 20,
+				filters = {
+					{ field = "service", value = "api" },
+					{ field = "level", value = "debug", negate = true },
+				},
+			})
+		)
+		assert.are.equal("* | sort by (_time) desc | limit 10", query())
+		assert.are.equal(
+			"(_time:5m) | stats count() | sort by (_time) desc | limit 10",
+			query({ query = "_time:5m | stats count()" })
+		)
+		assert.are.equal('("a|b") | sort by (_time) desc | limit 10', query({ query = '"a|b"' }))
+		assert.are.equal(
+			'_stream:{app="api"} -_stream_id:01 * | sort by (_time) desc | limit 10',
+			query({
+				filters = {
+					{ field = "_stream", value = '{app="api"}' },
+					{ field = "_stream_id", value = "01", negate = true },
+					{ field = "_time" },
+				},
+			})
+		)
+	end)
+
+	it("reads JSON lines", function()
+		serve(function()
+			local lines = {}
+			for i = 1, 5 do
+				lines[i] =
+					vim.json.encode({ _time = "2026-12-28T10:00:0" .. i .. "Z", _msg = "line " .. i, level = "info" })
+			end
+			return 200, table.concat(lines, "\n")
+		end)
+		local err, res = search("victorialogs", source, { size = 5 })
+		assert.are.equal(nil, err)
+		assert.are.equal("http://vl:9428/select/logsql/query", last().url)
+		assert.are.equal(5, #res.records)
+		assert.are.equal("line 1", res.records[1].fields._msg)
+		assert.is_truthy(res.records[1].time)
+		assert.are.equal(5, res.next)
+	end)
+
+	it("reports query errors", function()
+		serve(function()
+			return 400, "cannot parse query"
+		end)
+		local err = search("victorialogs", source, { query = "((" })
+		assert.matches("HTTP 400: cannot parse query", err)
+	end)
+
+	it("lists the fields of the logs the search reads", function()
+		serve(function()
+			return 200, { values = { { value = "_msg", hits = 3 }, { value = "level", hits = 2 } } }
+		end)
+		local filters = { { field = "level", value = "error" } }
+		local _, known =
+			call(providers.get("victorialogs").fields, source, req({ query = "app | limit 5", filters = filters }))
+		assert.are.same(
+			{ "_msg", "level" },
+			vim.tbl_map(function(f)
+				return f.name
+			end, known)
+		)
+		assert.are.equal('(app) level:="error"', last().form.query)
+	end)
+end)
