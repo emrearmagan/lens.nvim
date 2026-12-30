@@ -25,16 +25,16 @@ function M.truncate(s, width)
 		return s
 	end
 
-	if width == 1 then
-		return "…"
+	if width <= 3 then
+		return ("..."):sub(1, width)
 	end
 
-	local out = vim.fn.strcharpart(s, 0, width - 1)
-	while M.width(out) > width - 1 do
+	local out = vim.fn.strcharpart(s, 0, width - 3)
+	while M.width(out) > width - 3 do
 		out = vim.fn.strcharpart(out, 0, vim.fn.strchars(out) - 1)
 	end
 
-	return out .. "…"
+	return out .. "..."
 end
 
 ---@param s string
@@ -49,7 +49,6 @@ function M.pad(s, width)
 	return s .. string.rep(" ", width - w)
 end
 
----One display line: newlines become ⏎, control characters go away.
 ---@param s string
 ---@return string
 function M.oneline(s)
@@ -57,7 +56,6 @@ function M.oneline(s)
 	return s
 end
 
----Split text into lines of at most `width` display cells, breaking at spaces when possible.
 ---@param text string
 ---@param width integer
 ---@return string[]
@@ -106,14 +104,12 @@ function M.set(buf, ns, lines, hls)
 	end
 end
 
----Copy to the clipboard and the unnamed register.
 ---@param text string
 function M.yank(text)
 	vim.fn.setreg('"', text)
 	pcall(vim.fn.setreg, "+", text)
 end
 
----Pretty JSON with sorted keys. Returns the lines and the dotted path of each scalar line.
 ---@param value any
 ---@return string[] lines
 ---@return table<integer, string> paths

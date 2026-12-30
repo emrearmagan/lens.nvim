@@ -1,0 +1,36 @@
+local controller = require("lens.dashboard.controller")
+local help = require("lens.ui.help")
+local util = require("lens.core.util")
+
+local M = {}
+
+---@type LensHelpItem[]
+local KEYS = {
+	{ "logs.source", "Switch source", controller.pick_source },
+	{ "ui.next_view", "Next view", util.partial(controller.cycle_view, 1) },
+	{ "ui.previous_view", "Previous view", util.partial(controller.cycle_view, -1) },
+	{ "ui.help", "Show keys", help.show },
+	{
+		"ui.close",
+		"Close",
+		function()
+			require("lens.dashboard").close()
+		end,
+	},
+}
+
+---@param buf integer
+---@param source LensSource
+function M.bind(buf, source)
+	local views = {}
+	for _, view in ipairs(source.views) do
+		if view.key then
+			views[#views + 1] = { { view.key }, "Go to " .. view.name, util.partial(controller.switch_view, view) }
+		end
+	end
+
+	help.register(buf, "View", KEYS)
+	help.register(buf, "Views", views, { hidden = true })
+end
+
+return M

@@ -2,20 +2,16 @@ local util = require("lens.ui.util")
 
 local M = {}
 
--- Widest a column grows from its values, longer ones get cut with "…".
 local MAX_WIDTH = 40
--- The last column takes the rest of the line, but never less than this.
 local MIN_LAST = 10
 
 ---@class LensTable
 ---@field header string
 ---@field lines string[]
----@field cells { from: integer, to: integer }[][] Byte range of each cell, per row
+---@field cells { from: integer, to: integer }[][] Byte ranges
 
----Columns as wide as their values. While the line is too wide, the widest column
----shrinks by one, down to its label. The last column takes the rest.
----@param columns { label: string, width?: integer }[] A fixed width is never shrunk
----@param rows string[][] Cell texts, one list per row
+---@param columns { label: string, width?: integer }[]
+---@param rows string[][]
 ---@param width integer
 ---@return LensTable
 function M.render(columns, rows, width)

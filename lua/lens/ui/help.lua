@@ -1,22 +1,22 @@
+local keymaps = require("lens.core.keymaps")
 local util = require("lens.ui.util")
+local window = require("lens.ui.window")
 
 local M = {}
 
 local ARROW = " → "
 local GAP = "    "
 
----@class LensHelpItem
----@field keys string[]
----@field desc string
----@field fn fun()
+---@alias LensHelpItem { [1]: LensKeymapActionId|string[], [2]: string, [3]: fun() }
 
 ---@class LensHelpSection
 ---@field name string
----@field items LensHelpItem[]
+---@field items { keys: string[], desc: string, fn: fun() }[]
+---@field hidden? boolean
 
 ---@class LensHelpBlock
 ---@field lines string[]
----@field hls LensHighlight[][] Per line, cols from the line start
+---@field hls LensHighlight[][]
 ---@field width integer
 
 ---@type table<integer, LensHelpSection[]>
@@ -49,7 +49,6 @@ local function unmap(buf, section)
 	end
 end
 
----The section name centered over its keys, like "   <Tab> → Next view".
 ---@param section LensHelpSection
 ---@return LensHelpBlock|nil
 local function block(section)
@@ -88,11 +87,11 @@ local function block(section)
 	return out
 end
 
----Maps the keys and lists them under `name` in the help. Registering a section again replaces it.
 ---@param buf integer
 ---@param name string
 ---@param items LensHelpItem[]
-function M.register(buf, name, items)
+---@param opts? { hidden?: boolean }
+function M.register(buf, name, items, opts)
 	local list = sections(buf)
 
 	local index = #list + 1
@@ -103,28 +102,36 @@ function M.register(buf, name, items)
 			break
 		end
 	end
-	list[index] = { name = name, items = items }
-
+	local section = { name = name, items = {}, hidden = (opts or {}).hidden }
 	for _, item in ipairs(items) do
-		for _, key in ipairs(item.keys) do
+		local keys = item[1]
+		if type(keys) ~= "table" then
+			keys = keymaps.resolve(keys) or {}
+		end
+
+		section.items[#section.items + 1] = { keys = keys, desc = item[2], fn = item[3] }
+		for _, key in ipairs(keys) do
 			vim.keymap.set(
 				"n",
 				key,
-				item.fn,
-				{ buffer = buf, nowait = true, silent = true, desc = "Lens: " .. item.desc }
+				item[3],
+				{ buffer = buf, nowait = true, silent = true, desc = "Lens: " .. item[2] }
 			)
 		end
 	end
+
+	list[index] = section
 end
 
----The keys of a buffer in a float, sections side by side when they fit.
 ---@param buf? integer
 function M.show(buf)
 	buf = buf or vim.api.nvim_get_current_buf()
 
 	local blocks, close = {}, { "q", "<Esc>" }
 	for _, section in ipairs(buffers[buf] or {}) do
-		blocks[#blocks + 1] = block(section)
+		if not section.hidden then
+			blocks[#blocks + 1] = block(section)
+		end
 		for _, item in ipairs(section.items) do
 			if item.fn == M.show then
 				vim.list_extend(close, item.keys)
@@ -162,13 +169,12 @@ function M.show(buf)
 		end
 	end
 
-	local help = vim.api.nvim_create_buf(false, true)
-	vim.bo[help].bufhidden = "wipe"
+	local help = window.buffer({ wipe = true })
 	util.set(help, vim.api.nvim_create_namespace("lens.help"), lines, hls)
 
 	local width = (side and beside or stacked) + 2
 	local height = math.min(#lines, vim.o.lines - 4)
-	local win = vim.api.nvim_open_win(help, true, {
+	local win = window.open(help, {
 		relative = "editor",
 		width = width,
 		height = height,
@@ -180,6 +186,7 @@ function M.show(buf)
 		title_pos = "center",
 		zindex = 100,
 	})
+	vim.api.nvim_set_current_win(win)
 
 	for _, key in ipairs(close) do
 		vim.keymap.set("n", key, function()
