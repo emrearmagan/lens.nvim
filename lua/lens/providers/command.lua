@@ -38,6 +38,10 @@ local function to_records(lines, source)
 	return transformers.run(parse.lines(lines), source.transform, source)
 end
 
+---@param source LensCommandSource
+---@param req LensRequest
+---@param on_done fun(err: string|nil, result: LensResult|nil)
+---@return fun()|nil cancel
 function M.search(source, req, on_done)
 	if not source.cmd then
 		vim.schedule(function()
@@ -58,6 +62,11 @@ function M.search(source, req, on_done)
 	end)
 end
 
+---@param source LensCommandSource
+---@param req LensRequest
+---@param on_records fun(records: LensRecord[])
+---@param on_exit fun(code: integer, err: string|nil)
+---@return fun()|nil stop
 function M.follow(source, req, on_records, on_exit)
 	if not source.follow then
 		return nil

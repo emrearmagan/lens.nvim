@@ -64,6 +64,9 @@ local function to_records(lines, source, path, many)
 	return transformers.run(records, source.transform, source)
 end
 
+---@param source LensFileSource
+---@param on_done fun(err: string|nil, targets: { name: string, description?: string }[]|nil)
+---@return fun()|nil cancel
 function M.targets(source, on_done)
 	vim.schedule(function()
 		on_done(
@@ -75,6 +78,10 @@ function M.targets(source, on_done)
 	end)
 end
 
+---@param source LensFileSource
+---@param req LensRequest
+---@param on_done fun(err: string|nil, result: LensResult|nil)
+---@return fun()|nil cancel
 function M.search(source, req, on_done)
 	local files = req.target and { req.target } or list_files(source)
 	if #files == 0 then
@@ -113,6 +120,11 @@ function M.search(source, req, on_done)
 	end
 end
 
+---@param source LensFileSource
+---@param req LensRequest
+---@param on_records fun(records: LensRecord[])
+---@param on_exit fun(code: integer, err: string|nil)
+---@return fun()|nil stop
 function M.follow(source, req, on_records, on_exit)
 	local files = req.target and { req.target } or list_files(source)
 	if #files == 0 then

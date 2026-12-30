@@ -17,7 +17,6 @@ local M = {}
 -- NOTE: keep text last. It reads any line, so anything after it never runs.
 local FORMATS = { "json", "logfmt", "text" }
 
----Removes terminal colors.
 ---@param s string
 ---@return string
 local function strip_ansi(s)
@@ -47,7 +46,6 @@ local function continues(line)
 		or line:match("^%.%.%.%s*%d+ more") ~= nil
 end
 
----Parses one line into a record.
 ---@param line string
 ---@param opts? { timestamps?: boolean }
 ---@return LensRecord
@@ -73,7 +71,7 @@ function M.line(line, opts)
 	return { time = stamp, fields = fields, raw = line }, kind
 end
 
----Parses many lines. Lines that continue a log, like a stack trace, join it.
+---Lines that continue a log, like a stack trace, join it.
 ---@param lines string[]
 ---@param opts? { timestamps?: boolean }
 ---@return LensRecord[]

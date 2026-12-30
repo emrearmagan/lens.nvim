@@ -142,7 +142,6 @@ function M.top(records, field)
 	return out
 end
 
----Tries to guess the best columns by looking at the fields.
 ---No message field? Then "document" shows all of them.
 ---@param records LensRecord[]
 ---@return string[]

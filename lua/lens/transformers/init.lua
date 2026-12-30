@@ -30,7 +30,6 @@ local M = {}
 ---@alias LensNamedStep { [1]: string, [string]: any }
 ---@alias LensTransformStep LensTransformFn|LensNamedStep
 
--- Steps by name, the built-in ones first.
 ---@type table<string, LensTransformer>
 local registry = {
 	extract = require("lens.transformers.extract"),

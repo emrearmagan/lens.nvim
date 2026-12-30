@@ -71,6 +71,9 @@ local function to_records(lines, source, stream)
 	return transformers.run(records, source.transform, source)
 end
 
+---@param _ LensDockerSource
+---@param on_done fun(err: string|nil, targets: { name: string, description?: string }[]|nil)
+---@return fun()|nil cancel
 function M.targets(_, on_done)
 	local cmd = { "docker", "ps", "-a", "--format", "{{json .}}" }
 	return process.run(cmd, {}, function(err, stdout)
@@ -89,6 +92,10 @@ function M.targets(_, on_done)
 	end)
 end
 
+---@param source LensDockerSource
+---@param req LensRequest
+---@param on_done fun(err: string|nil, result: LensResult|nil)
+---@return fun()|nil cancel
 function M.search(source, req, on_done)
 	local name = req.target or source.container
 	if not name then
@@ -112,6 +119,11 @@ function M.search(source, req, on_done)
 	end)
 end
 
+---@param source LensDockerSource
+---@param req LensRequest
+---@param on_records fun(records: LensRecord[])
+---@param on_exit fun(code: integer, err: string|nil)
+---@return fun()|nil stop
 function M.follow(source, req, on_records, on_exit)
 	local name = req.target or source.container
 	if not name then

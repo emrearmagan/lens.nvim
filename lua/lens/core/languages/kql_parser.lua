@@ -36,7 +36,6 @@ local M = {}
 
 local SPECIAL = '[%s%(%):<>"{}]'
 
----Splits a query into words, quoted strings, brackets and operators.
 ---@param s string
 ---@return { type: string, value?: string, wildcard?: boolean, pos: integer }[]|nil tokens
 ---@return string|nil err

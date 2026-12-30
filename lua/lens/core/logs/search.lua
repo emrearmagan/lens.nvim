@@ -13,7 +13,6 @@ local time = require("lens.core.logs.time")
 
 local M = {}
 
----A value as lowercase text.
 ---@param value any
 ---@return string
 local function lower(value)
@@ -68,7 +67,6 @@ local function values_of(rec, field)
 	return out
 end
 
----Is `word` in `s` as a whole word?
 ---@param s string
 ---@param word string
 ---@return boolean
@@ -88,7 +86,6 @@ local function has_word(s, word)
 	end
 end
 
----Does one value match a `field: value` part of the query?
 ---@param v any
 ---@param node LensQueryNode
 ---@return boolean
@@ -146,7 +143,7 @@ local function range_matches(v, node)
 	return compare(lower(v), node.op, node.value:lower())
 end
 
----Does the record match the query? An empty query matches everything.
+---An empty query matches everything.
 ---@param rec LensRecord
 ---@param node LensQueryNode|nil
 ---@return boolean
@@ -207,7 +204,7 @@ local function matches(rec, node)
 	return false
 end
 
----Does the record pass the filter? A filter without a value only needs the field.
+---A filter without a value only needs the field.
 ---@param rec LensRecord
 ---@param filter LensFilter
 ---@return boolean
