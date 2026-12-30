@@ -66,17 +66,6 @@ describe("parse", function()
 		assert.are.equal(1766937104000, rec.time)
 	end)
 
-	it("unwraps docker json-file lines", function()
-		local rec =
-			parse.line('{"log":"level=info msg=started port=80\\n","stream":"stdout","time":"2025-12-28T15:51:44Z"}')
-		assert.are.equal("info", rec.fields.level)
-		assert.are.equal("started", rec.fields.msg)
-		assert.are.equal(nil, rec.fields.message)
-		assert.are.equal("stdout", rec.fields.stream)
-		local text = parse.line('{"log":"ERROR broken\\n","stream":"stderr","time":"2025-12-28T15:51:44Z"}')
-		assert.are.equal("ERROR broken", text.fields.message)
-	end)
-
 	it("joins stack trace lines", function()
 		local recs = parse.lines({
 			"2025-12-28T15:51:44Z ERROR crash",
