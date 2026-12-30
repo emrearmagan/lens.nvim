@@ -53,6 +53,13 @@ local function open_tab()
 			M.render()
 		end,
 	})
+	vim.api.nvim_create_autocmd("CursorMoved", {
+		group = augroup,
+		buffer = state.buf,
+		callback = function()
+			controller.refresh_inspector()
+		end,
+	})
 end
 
 function M.render()
@@ -68,9 +75,11 @@ function M.render()
 		width = vim.api.nvim_win_get_width(state.win),
 	})
 	util.set(state.buf, ns, out.lines, out.hls)
+	state.first = out.first
 	if out.first and vim.api.nvim_win_get_cursor(state.win)[1] < out.first then
 		vim.api.nvim_win_set_cursor(state.win, { out.first, 0 })
 	end
+	controller.refresh_inspector()
 	statusline.refresh()
 end
 

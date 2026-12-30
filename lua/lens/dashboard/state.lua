@@ -9,6 +9,7 @@
 ---@field page integer
 ---@field cursors table<integer, any>
 ---@field search_id integer
+---@field first integer|nil
 local M = {
 	page = 1,
 	cursors = {},
@@ -16,7 +17,11 @@ local M = {
 }
 
 function M.reset()
-	M.tabpage, M.win, M.buf, M.source, M.view = nil, nil, nil, nil, nil
+	M.tabpage = nil
+	M.win = nil
+	M.buf = nil
+	M.source = nil
+	M.view = nil
 end
 
 return M

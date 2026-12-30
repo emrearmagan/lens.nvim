@@ -51,7 +51,7 @@ end
 
 ---@param n integer
 ---@return string
-function M.commas(n)
+function M.number(n)
 	local s = tostring(n):reverse():gsub("(%d%d%d)", "%1,"):reverse()
 	return (s:gsub("^,", ""))
 end

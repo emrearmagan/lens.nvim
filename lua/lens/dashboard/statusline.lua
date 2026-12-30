@@ -1,6 +1,5 @@
 local bar = require("lens.ui.statusline")
 local config = require("lens.config")
-local keymaps = require("lens.core.keymaps")
 local state = require("lens.dashboard.state")
 local util = require("lens.ui.util")
 
@@ -11,12 +10,12 @@ local M = {}
 local function count(result)
 	local shown = #result.records
 	if state.page == 1 and not result.next then
-		return util.commas(shown)
+		return util.number(shown)
 	end
 
 	local first = (state.page - 1) * config.options.page_size + 1
-	local text = util.commas(first) .. "-" .. util.commas(first + shown - 1)
-	return result.total and (text .. " of " .. util.commas(result.total)) or text
+	local text = util.number(first) .. "-" .. util.number(first + shown - 1)
+	return result.total and (text .. " of " .. util.number(result.total)) or text
 end
 
 ---@param source LensSource
@@ -61,9 +60,9 @@ local function render()
 	end
 
 	local line = bar.format(right)
-	local help = keymaps.resolve("ui.help")
+	local help = bar.help()
 	if help then
-		line = line .. "   " .. bar.format({ { help[1], "LensFooter" }, { "help" } }, " ")
+		line = line .. "   " .. help
 	end
 
 	return bar.format(views(source)), line

@@ -1,3 +1,5 @@
+local keymaps = require("lens.core.keymaps")
+
 local M = {}
 
 local SPINNER = { "⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏" }
@@ -78,6 +80,12 @@ function M.format(segments, sep)
 	end
 
 	return table.concat(parts, sep or "   ")
+end
+
+---@return string|nil
+function M.help()
+	local keys = keymaps.resolve("ui.help")
+	return keys and M.format({ { keys[1], "LensFooter" }, { "help" } }, " ")
 end
 
 ---@return string

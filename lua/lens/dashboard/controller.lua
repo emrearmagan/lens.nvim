@@ -1,6 +1,7 @@
 local config = require("lens.config")
 local history = require("lens.core.storage.history")
 local icons = require("lens.ui.icons")
+local inspector = require("lens.dashboard.panel.inspector")
 local prompt = require("lens.ui.prompt")
 local providers = require("lens.providers")
 local query = require("lens.completion.query")
@@ -39,6 +40,25 @@ local function fetch(page)
 	end)
 
 	require("lens.dashboard").render()
+end
+
+---@return LensRecord|nil
+---@return string position
+local function under_cursor()
+	local result = state.result
+	if type(result) ~= "table" or not state.first then
+		return nil, ""
+	end
+
+	local i = vim.api.nvim_win_get_cursor(state.win)[1] - state.first + 1
+	if not result.records[i] then
+		return nil, ""
+	end
+
+	local offset = (state.page - 1) * config.options.page_size
+	local total = result.total or (not result.next and offset + #result.records) or nil
+	local n = ui.number(offset + i)
+	return result.records[i], total and (n .. " of " .. ui.number(total)) or n
 end
 
 ---@param text string
@@ -141,13 +161,13 @@ function M.pick_history()
 	local width, digits = 0, 0
 	for _, entry in ipairs(entries) do
 		width = math.max(width, ui.width(entry.query))
-		digits = math.max(digits, #(entry.total and ui.commas(entry.total) or ""))
+		digits = math.max(digits, #(entry.total and ui.number(entry.total) or ""))
 	end
 
 	vim.ui.select(entries, {
 		prompt = "Recent searches",
 		format_item = function(entry)
-			local total = entry.total and ui.commas(entry.total) or ""
+			local total = entry.total and ui.number(entry.total) or ""
 			return string.format(
 				"%s   %s   %s",
 				ui.pad(entry.query, math.min(width, 50)),
@@ -207,6 +227,26 @@ function M.pick_source()
 			require("lens.dashboard").show(source, source.views[1])
 		end
 	end)
+end
+
+function M.refresh_inspector()
+	local rec, position = under_cursor()
+	if inspector.is_open() and rec then
+		inspector.show(rec, position)
+	end
+end
+
+function M.toggle_inspector()
+	if inspector.is_open() then
+		return inspector.close()
+	end
+
+	local rec, position = under_cursor()
+	if rec then
+		local win = inspector.open(state.win)
+		require("lens.dashboard.statusline").attach(win)
+		inspector.show(rec, position)
+	end
 end
 
 return M
