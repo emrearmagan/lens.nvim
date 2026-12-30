@@ -1,0 +1,110 @@
+---@diagnostic disable: need-check-nil
+local support = require("spec.support.providers")
+
+local last, search, serve = support.last, support.search, support.serve
+
+after_each(support.restore)
+
+describe("loki", function()
+	local source = { name = "loki", type = "loki", url = "http://loki:3100" }
+
+	-- Like Loki: `start` is inclusive, `end` exclusive, and `limit` counts entries.
+	local entries = {}
+	for i = 1, 30 do
+		entries[i] =
+			{ ts = string.format("17670000%02d000000000", i), line = string.format('level=info msg="line %d"', i) }
+	end
+	local function query_range(r)
+		if r.query.query == "{bad" then
+			return 400, "parse error at line 1, col 5: syntax error"
+		end
+		local start, stop = r.query.start, r.query["end"]
+		local function within(ts)
+			return #ts > #start or (#ts == #start and ts >= start)
+		end
+		local function before(ts)
+			return #ts < #stop or (#ts == #stop and ts < stop)
+		end
+		local hits = {}
+		for _, e in ipairs(entries) do
+			if within(e.ts) and before(e.ts) then
+				hits[#hits + 1] = e
+			end
+		end
+		if r.query.direction == "backward" then
+			local reversed = {}
+			for i = #hits, 1, -1 do
+				reversed[#reversed + 1] = hits[i]
+			end
+			hits = reversed
+		end
+		local values = {}
+		for i = 1, math.min(r.query.limit, #hits) do
+			values[i] = { hits[i].ts, hits[i].line }
+		end
+		return 200,
+			{
+				status = "success",
+				data = {
+					resultType = "streams",
+					result = { { stream = { app = "api", job = "app" }, values = values } },
+				},
+			}
+	end
+
+	it("builds LogQL with label filters", function()
+		serve(query_range)
+		local function query(extra)
+			search("loki", source, extra)
+			return last().query.query
+		end
+		assert.are.equal(
+			'{app="api"} | level = "error" | user_id != "7"',
+			query({
+				query = '{app="api"}',
+				filters = { { field = "level", value = "error" }, { field = "user.id", value = 7, negate = true } },
+			})
+		)
+		assert.are.equal('{job=~".+"}', query())
+	end)
+
+	it("searches streams and parses lines", function()
+		serve(query_range)
+		local err, res = search("loki", source, { size = 20, range = { from = 0 } })
+		assert.are.equal(nil, err)
+		assert.are.equal(20, #res.records)
+		assert.are.equal("api", res.records[1].fields.app)
+		assert.are.equal("info", res.records[1].fields.level)
+		assert.are.equal("line 30", res.records[1].fields.msg)
+		for i = 2, #res.records do
+			assert.is_truthy(res.records[i - 1].time >= res.records[i].time)
+		end
+	end)
+
+	it("reports query errors", function()
+		serve(query_range)
+		local err = search("loki", source, { query = "{bad" })
+		assert.matches("parse error", err)
+	end)
+
+	it("pages both ways without repeating or skipping records", function()
+		serve(query_range)
+		for _, sort in ipairs({ "desc", "asc" }) do
+			local range = { from = 0 }
+			local _, first = search("loki", source, { size = 10, sort = sort, range = range })
+			local _, second = search("loki", source, { size = 10, sort = sort, range = range, cursor = first.next })
+			local _, both = search("loki", source, { size = 20, sort = sort, range = range })
+			local function stamps(...)
+				local out = {}
+				for _, page in ipairs({ ... }) do
+					for _, rec in ipairs(page.records) do
+						out[#out + 1] = rec.raw.ts
+					end
+				end
+				table.sort(out)
+				return out
+			end
+			assert.are.same(stamps(both), stamps(first, second), sort)
+		end
+	end)
+end)

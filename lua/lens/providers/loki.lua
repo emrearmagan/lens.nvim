@@ -1,0 +1,180 @@
+-- Grafana Loki, searched with LogQL. Lines are parsed like local logs.
+--
+-- Example:
+--   require("lens").setup({
+--     sources = {
+--       loki = {
+--         ---@type LensLokiSource
+--         grafana = {
+--           url = "http://localhost:3100",
+--           -- org_id = "tenant-1", -- tenant
+--         },
+--       },
+--     },
+--   })
+
+local client = require("lens.providers.client")
+local http = require("lens.core.http")
+local languages = require("lens.core.languages")
+local parse = require("lens.core.logs.parse")
+local record = require("lens.core.logs.record")
+local time = require("lens.core.logs.time")
+local transformers = require("lens.transformers")
+local util = require("lens.core.util")
+
+---@class LensLokiSource : LensHttpSource
+---@field url string
+---@field org_id? string Tenant, sent as X-Scope-OrgID
+
+local M = { languages = { languages.logql } }
+
+-- Loki needs a stream selector, so an empty query reads every stream with a job label.
+local ALL_STREAMS = '{job=~".+"}'
+
+---@param ms integer
+---@return string
+local function ns(ms)
+	return string.format("%d000000", ms)
+end
+
+---Adds 1 to a nanosecond timestamp. It does not fit in a Lua number, so this works on the string.
+---@param ts string
+---@return string
+local function increment(ts)
+	local i = #ts
+	while ts:sub(i, i) == "9" do
+		i = i - 1
+	end
+
+	return ts:sub(1, i - 1) .. string.char(ts:byte(i) + 1) .. string.rep("0", #ts - i)
+end
+
+---@param req LensRequest
+---@return string
+local function build(req)
+	local q = vim.trim(req.query)
+	if q == "" then
+		q = ALL_STREAMS
+	end
+
+	for _, f in ipairs(req.filters) do
+		local label = f.field:gsub("[^%w_]", "_")
+		if f.value == nil then
+			q = q .. string.format(' | %s %s ""', label, f.negate and "=" or "!=")
+		else
+			q = q .. string.format(" | %s %s %s", label, f.negate and "!=" or "=", util.quote(record.tostring(f.value)))
+		end
+	end
+
+	return q
+end
+
+---@param source LensLokiSource
+---@param path string
+---@param params table<string, string|integer>
+---@param on_done fun(err: string|nil, data: table|nil)
+---@return fun()|nil cancel
+local function get(source, path, params, on_done)
+	return client.fetch(source, path, {
+		query = params,
+		headers = { ["X-Scope-OrgID"] = source.org_id },
+	}, function(err, res)
+		if not res then
+			return on_done(err)
+		elseif res.status >= 400 then
+			return on_done(http.error(res))
+		end
+
+		local data, jerr = http.json(res.body)
+		on_done(jerr, data)
+	end)
+end
+
+---@param req LensRequest
+---@return integer from
+---@return integer to
+local function bounds(req)
+	local to = req.range.to or time.now()
+	-- Like Loki itself, read the hour before the end when there is no start.
+	return req.range.from or (to - 3600000), to
+end
+
+---@param source LensLokiSource
+---@param req LensRequest
+---@param on_done fun(err: string|nil, result: LensResult|nil)
+---@return fun()|nil cancel
+function M.search(source, req, on_done)
+	local from, to = bounds(req)
+	local desc = req.sort ~= "asc"
+	local params = {
+		query = build(req),
+		limit = req.size,
+		direction = desc and "backward" or "forward",
+		start = ns(from),
+		["end"] = ns(to),
+	}
+
+	-- The cursor is where the last page ended. `end` excludes it, but `start` includes it, so forward pages start one past it.
+	if req.cursor then
+		params[desc and "end" or "start"] = req.cursor
+	end
+
+	return get(source, "/loki/api/v1/query_range", params, function(err, data)
+		if not data then
+			return on_done(err)
+		end
+
+		local result = data.data
+		if result.resultType ~= "streams" then
+			return on_done("Lens shows log queries only; this LogQL returns " .. result.resultType)
+		end
+
+		local records = {}
+		for _, stream in ipairs(result.result) do
+			for _, value in ipairs(stream.values) do
+				local ts, line = value[1], value[2]
+				local rec = parse.line(line)
+				rec.fields = vim.tbl_extend("keep", rec.fields, stream.stream)
+				rec.time = tonumber(ts:sub(1, -7)) -- nanoseconds to milliseconds
+				rec.raw = { stream = stream.stream, ts = ts, line = line }
+				records[#records + 1] = rec
+			end
+		end
+
+		-- Lines of one burst share a millisecond, so sort by the nanosecond strings.
+		-- They all have 19 digits, so string order is time order.
+		table.sort(records, function(a, b)
+			if desc then
+				return a.raw.ts > b.raw.ts
+			end
+
+			return a.raw.ts < b.raw.ts
+		end)
+
+		local edge = records[#records]
+		on_done(nil, {
+			records = transformers.run(records, source.transform, source),
+			next = #records >= req.size and (desc and edge.raw.ts or increment(edge.raw.ts)) or nil,
+		})
+	end)
+end
+
+---@param source LensLokiSource
+---@param req LensRequest
+---@param on_done fun(err: string|nil, fields: { name: string, type?: string }[]|nil)
+---@return fun()|nil cancel
+function M.fields(source, req, on_done)
+	local from, to = bounds(req)
+
+	return get(source, "/loki/api/v1/labels", { start = ns(from), ["end"] = ns(to) }, function(_, data)
+		-- Without the labels, the records still give their own fields.
+		local known = {}
+		for _, name in ipairs(data and data.data or {}) do
+			known[#known + 1] = { name = name }
+		end
+
+		on_done(nil, known)
+	end)
+end
+
+return M
