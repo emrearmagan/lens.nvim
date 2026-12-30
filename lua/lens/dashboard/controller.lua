@@ -3,6 +3,7 @@ local icons = require("lens.ui.icons")
 local providers = require("lens.providers")
 local state = require("lens.dashboard.state")
 local time = require("lens.core.logs.time")
+local ui = require("lens.ui.util")
 local util = require("lens.core.util")
 
 local M = {}
@@ -64,11 +65,16 @@ end
 
 function M.pick_source()
 	local current = state.source
+	local width = 0
+	for _, source in ipairs(config.sources) do
+		width = math.max(width, ui.width(source.name))
+	end
+
 	vim.ui.select(config.sources, {
 		prompt = "Source",
 		format_item = function(source)
 			local mark = source == current and icons.dot or " "
-			return string.format("%s %s  (%s)", mark, source.name, source.type)
+			return string.format("%s %s   %s", mark, ui.pad(source.name, width), source.type)
 		end,
 	}, function(source)
 		if source and source ~= current then

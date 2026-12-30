@@ -3,11 +3,11 @@ local M = {}
 local SPINNER = { "⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏" }
 local GROUPS = { [vim.log.levels.ERROR] = "LensFooterError", [vim.log.levels.WARN] = "LensFooterWarn" }
 
----@alias LensSegment { [1]: string, [2]?: string } Text and highlight group
+---@alias LensSegment { [1]: string, [2]?: string }
 
 ---@class LensStatuslineOptions
----@field render fun(win: integer): (string, string) Left and right side, built with format()
----@field busy? fun(): boolean The spinner turns while this is true
+---@field render fun(win: integer): (string, string)
+---@field busy? fun(): boolean
 
 ---@class LensStatusline
 ---@field options LensStatuslineOptions
@@ -106,7 +106,6 @@ function Statusline:attach(win)
 	sync_lualine()
 end
 
----Redraw, and keep the spinner turning while busy.
 function Statusline:refresh()
 	vim.cmd("redrawstatus!")
 
@@ -131,7 +130,6 @@ function Statusline:refresh()
 	)
 end
 
----Show a message for a few seconds in the Lens statusline in front, else through vim.notify.
 ---@param text string
 ---@param level? integer
 function M.notify(text, level)
@@ -142,7 +140,7 @@ function M.notify(text, level)
 
 	local notice = s.notice
 	notice.token = notice.token + 1
-	notice.text, notice.group = text, GROUPS[level] or "LensFooterAccent"
+	notice.text, notice.group = text, GROUPS[level] or "LensFooterActive"
 	local token = notice.token
 	vim.cmd("redrawstatus!")
 
@@ -154,7 +152,6 @@ function M.notify(text, level)
 	end, level == vim.log.levels.ERROR and 6000 or 3000)
 end
 
----Statusline expression of one statusline, for the window being drawn.
 ---@param id integer
 ---@return string
 function M.render(id)

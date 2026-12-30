@@ -23,9 +23,9 @@ local function bg(name)
 	return color(vim.api.nvim_get_hl(0, { name = name, link = false }).bg)
 end
 
----Four colors from the colorscheme. The statusline draws on its own background, so it gets its own copies.
 ---@return table<string, table>
 local function groups()
+	local text = fg("Normal")
 	local muted = fg("Comment") or fg("NonText")
 	local accent = fg("Function") or fg("Identifier")
 	local warn = fg("DiagnosticWarn") or fg("WarningMsg")
@@ -39,13 +39,12 @@ local function groups()
 		LensError = { fg = err },
 		LensMatch = { bold = true, underline = true },
 		LensFooterMuted = { fg = muted, bg = footer },
-		LensFooterAccent = { fg = accent, bg = footer },
+		LensFooterActive = { fg = text, bg = footer, bold = true },
 		LensFooterWarn = { fg = warn, bg = footer },
 		LensFooterError = { fg = err, bg = footer },
 	}
 end
 
----A group that colors text `hex`, like "#ff8800". It is made on first use and set again after a colorscheme change.
 ---@param hex string
 ---@return string
 function M.color(hex)

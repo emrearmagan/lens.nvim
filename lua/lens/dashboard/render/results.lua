@@ -17,7 +17,7 @@ local M = {}
 ---@return string
 ---@return LensHighlight[]
 local function query_line(query, language, range, width)
-	local right = language.label .. "  " .. time.label(range) .. " "
+	local right = language.label .. "  " .. icons.clock .. " " .. range .. " "
 	local prefix = " " .. icons.prompt .. " "
 	local room = width - util.width(right)
 	local empty = query == ""

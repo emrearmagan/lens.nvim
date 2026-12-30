@@ -6,7 +6,6 @@
 --   time.parse(value)        ISO, Unix time in any unit, syslog or Apache time
 --   time.parse_at(s, init)   a timestamp that starts at init in a line
 --   time.resolve(spec)       a range like "15m" to { from, to, label }
---   time.label(spec)         a range as text, like "Last 15m"
 --   time.format(ms, fmt)     local time with strftime, plus %L for ms
 --   time.iso(ms)             UTC, like 2026-01-02T10:00:00.000Z
 --
@@ -201,20 +200,6 @@ function M.resolve(spec, now)
 		end
 	end
 	return nil, "invalid time range: " .. spec
-end
-
----A range as short text, like "Last 15m".
----@param spec string
----@return string
-function M.label(spec)
-	if spec == "all" then
-		return "All time"
-	end
-	local n, unit = spec:match("^(%d+)%s*([smhdw])$")
-	if n then
-		return "Last " .. n .. unit
-	end
-	return spec
 end
 
 ---Formats in local time. `%L` becomes the milliseconds.

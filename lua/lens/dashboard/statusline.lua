@@ -10,11 +10,11 @@ local function views(source)
 	for _, view in ipairs(source.views) do
 		local active = view == state.view
 		local label = (view.key and (view.key .. ":") or "") .. view.name .. (active and "*" or "")
-		out[#out + 1] = { label, active and "LensFooterAccent" or nil }
+		out[#out + 1] = { label, active and "LensFooterActive" or nil }
 	end
 
 	if not state.view.name then
-		out[#out + 1] = { "Search*", "LensFooterAccent" }
+		out[#out + 1] = { "Search*", "LensFooterActive" }
 	end
 
 	return out
@@ -31,11 +31,11 @@ local function render()
 	local right = {}
 	local result = state.result
 	if not result then
-		right[#right + 1] = { bar.spinner() .. " searching", "LensFooterAccent" }
+		right[#right + 1] = { bar.spinner() .. " searching", "LensFooterActive" }
 	elseif type(result) == "table" and result.warning then
 		right[#right + 1] = { result.warning, "LensFooterWarn" }
 	end
-	right[#right + 1] = { source.name, "LensFooterAccent" }
+	right[#right + 1] = { source.name, "LensFooterActive" }
 	if state.view.target then
 		right[#right + 1] = { state.view.target }
 	end
