@@ -46,9 +46,9 @@ end
 
 ---@type LensHighlightRule[]
 local RULES = {
-	-- 2026-04-06 and 17:23:46
-	{ pattern = "%d%d%d%d%-%d%d%-%d%d", group = "LensMuted" },
-	{ pattern = "%d%d:%d%d:%d%d", group = "LensMuted" },
+	{ pattern = "%d%d%d%d%-%d%d%-%d%dT?", group = "LensMuted" },
+	{ pattern = "%d%d:%d%d:%d%d[%.,]?%d*Z?", group = "LensMuted" },
+	{ pattern = "%d%d:%d%d:%d%d[%.,]?%d*[%+%-]%d%d:?%d%d", group = "LensMuted" },
 	status("4", "LensWarn"),
 	status("5", "LensError"),
 	level("trace", "LensMuted"),

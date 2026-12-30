@@ -39,4 +39,23 @@ describe("highlight", function()
 			"503=LensError",
 		}, groups(text))
 	end)
+
+	it("mutes whole ISO times", function()
+		for _, stamp in ipairs({ "2026-12-30T21:25:59.799812+01:00", "2026-12-30T21:25:59Z", "2026-12-30 21:26:04.457" }) do
+			local text = stamp .. " sshd: closed"
+			local muted = {}
+			for _, s in ipairs(highlight.spans(text, highlight.rules())) do
+				for i = s.from + 1, s.to do
+					muted[i] = s.group
+				end
+			end
+
+			for i = 1, #stamp do
+				if stamp:sub(i, i) ~= " " then
+					assert.are.equal("LensMuted", muted[i], stamp .. " at " .. i)
+				end
+			end
+			assert.is_nil(muted[#stamp + 2])
+		end
+	end)
 end)

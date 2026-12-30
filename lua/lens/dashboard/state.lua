@@ -5,8 +5,13 @@
 ---@field source LensSource|nil
 ---@field view LensViewConfig|nil
 ---@field result LensResult|string|nil
+---@field request LensRequest|nil
+---@field page integer
+---@field cursors table<integer, any>
 ---@field search_id integer
 local M = {
+	page = 1,
+	cursors = {},
 	search_id = 0,
 }
 

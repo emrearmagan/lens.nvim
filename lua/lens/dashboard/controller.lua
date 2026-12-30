@@ -14,6 +14,33 @@ local M = {}
 
 local RANGES = { "5m", "15m", "30m", "1h", "4h", "12h", "24h", "7d", "30d", "all" }
 
+---@param page integer
+local function fetch(page)
+	state.search_id = state.search_id + 1
+	state.page = page
+	state.result = nil
+	local id = state.search_id
+	local typed = page == 1 and not state.view.name
+	local name = state.source.name
+	local req = vim.tbl_extend("force", state.request, { cursor = state.cursors[page] })
+	providers.get(state.source.type).search(state.source, req, function(err, result)
+		if id == state.search_id then
+			state.result = result or err
+			if typed then
+				history.add({
+					query = req.query,
+					source = name,
+					language = req.language,
+					total = result and result.total,
+				})
+			end
+			require("lens.dashboard").render()
+		end
+	end)
+
+	require("lens.dashboard").render()
+end
+
 ---@param text string
 ---@param language string
 ---@param range string
@@ -45,39 +72,47 @@ function M.range()
 end
 
 function M.run()
-	state.search_id = state.search_id + 1
-	local id = state.search_id
 	local range, err = time.resolve(M.range())
-	state.result = err
-	if range then
-		local typed = not state.view.name
-		local name = state.source.name
-		local req = {
-			query = state.view.query or "",
-			language = M.language().name,
-			filters = state.view.filters or {},
-			range = range,
-			sort = state.view.sort or "desc",
-			size = config.options.page_size,
-			target = state.view.target,
-		}
-		providers.get(state.source.type).search(state.source, req, function(serr, result)
-			if id == state.search_id then
-				state.result = result or serr
-				if typed then
-					history.add({
-						query = req.query,
-						source = name,
-						language = req.language,
-						total = result and result.total,
-					})
-				end
-				require("lens.dashboard").render()
-			end
-		end)
+	if not range then
+		state.search_id = state.search_id + 1
+		state.page, state.result = 1, err
+		return require("lens.dashboard").render()
 	end
 
-	require("lens.dashboard").render()
+	state.request = {
+		query = state.view.query or "",
+		language = M.language().name,
+		filters = state.view.filters or {},
+		range = range,
+		sort = state.view.sort or "desc",
+		size = config.options.page_size,
+		target = state.view.target,
+	}
+	fetch(1)
+end
+
+function M.next_page()
+	local result = state.result
+	if type(result) ~= "table" then
+		return
+	elseif not result.next then
+		return statusline.notify("No more results")
+	end
+
+	state.cursors[state.page + 1] = result.next
+	fetch(state.page + 1)
+end
+
+function M.previous_page()
+	if state.page > 1 then
+		fetch(state.page - 1)
+	end
+end
+
+function M.first_page()
+	if state.page > 1 then
+		fetch(1)
+	end
 end
 
 function M.edit_query()

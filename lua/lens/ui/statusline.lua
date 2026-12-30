@@ -68,15 +68,16 @@ local function sync_lualine()
 end
 
 ---@param segments LensSegment[]
+---@param sep? string
 ---@return string
-function M.format(segments)
+function M.format(segments, sep)
 	local parts = {}
 	for _, seg in ipairs(segments) do
 		local text = seg[1]:gsub("[\r\n]+", " "):gsub("%%", "%%%%")
 		parts[#parts + 1] = "%#" .. (seg[2] or "LensFooterMuted") .. "#" .. text .. "%#LensFooterMuted#"
 	end
 
-	return table.concat(parts, "  ")
+	return table.concat(parts, sep or "   ")
 end
 
 ---@return string
@@ -161,7 +162,7 @@ function M.render(id)
 
 	if s.notice.text ~= "" then
 		local notice = M.format({ { s.notice.text, s.notice.group } })
-		right = right == "" and notice or (notice .. "  " .. right)
+		right = right == "" and notice or (notice .. "   " .. right)
 	end
 
 	return "%#LensFooterMuted# " .. left .. "%=" .. right .. " "

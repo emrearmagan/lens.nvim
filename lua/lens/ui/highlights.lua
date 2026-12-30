@@ -38,6 +38,7 @@ local function groups()
 		LensWarn = { fg = warn },
 		LensError = { fg = err },
 		LensMatch = { bold = true, underline = true },
+		LensFooter = { fg = text, bg = footer },
 		LensFooterMuted = { fg = muted, bg = footer },
 		LensFooterActive = { fg = text, bg = footer, bold = true },
 		LensFooterWarn = { fg = warn, bg = footer },
