@@ -11,7 +11,7 @@ end
 
 describe("highlight", function()
 	it("colors level words in any case, only whole words", function()
-		assert.are.same({ "info=LensLevelInfo", "ERROR=LensLevelError" }, groups("info: ERROR in errors.go"))
+		assert.are.same({ "debug=LensMuted", "ERROR=LensError" }, groups("debug: ERROR in errors.go"))
 	end)
 
 	it("colors plain search words, not fields or negated ones", function()
@@ -28,17 +28,15 @@ describe("highlight", function()
 		}
 		local out = groups("warn 42 user")
 		config.options.ui.highlights = {}
-		assert.are.same({ "warn=LensLevelWarn", "42=Status", "user=#50fa7b" }, out)
+		assert.are.same({ "warn=LensWarn", "42=Status", "user=#50fa7b" }, out)
 	end)
 
-	it("colors times, quoted text, IPs and HTTP status codes", function()
+	it("colors times and HTTP errors", function()
 		local text = '2026-04-06 17:23:46 10.0.200.1:443 "GET /200" status=503 took 503ms'
 		assert.are.same({
-			"2026-04-06=LensTime",
-			"17:23:46=LensTime",
-			'"GET /200"=LensString',
-			"10.0.200.1=LensIp",
-			"503=LensHttp5xx",
+			"2026-04-06=LensMuted",
+			"17:23:46=LensMuted",
+			"503=LensError",
 		}, groups(text))
 	end)
 end)

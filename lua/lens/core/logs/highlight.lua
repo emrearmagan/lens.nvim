@@ -1,4 +1,4 @@
--- Finds what to color in log text: levels, times, IPs, your rules and your search words.
+-- Finds what to color in log text: levels, times, HTTP errors, your rules and your search words.
 --
 -- Usage:
 --   highlight.rules(query, language)   the built-in rules, then ui.highlights, then the words of a KQL search
@@ -7,7 +7,7 @@
 -- Example:
 --   local rules = highlight.rules("timeout", "kql")
 --   highlight.spans("db timeout ERROR", rules)
---     { from = 11, to = 16, group = "LensLevelError" }   ERROR
+--     { from = 11, to = 16, group = "LensError" }   ERROR
 --     { from = 3, to = 10, group = "LensMatch" }         timeout
 
 local config = require("lens.config")
@@ -47,25 +47,18 @@ end
 ---@type LensHighlightRule[]
 local RULES = {
 	-- 2026-04-06 and 17:23:46
-	{ pattern = "%d%d%d%d%-%d%d%-%d%d", group = "LensTime" },
-	{ pattern = "%d%d:%d%d:%d%d", group = "LensTime" },
-	-- "GET /path HTTP/1.1"
-	{ pattern = '"[^"]*"', group = "LensString" },
-	-- 10.0.0.1
-	{ pattern = "%f[%d]%d%d?%d?%.%d%d?%d?%.%d%d?%d?%.%d%d?%d?%f[%D]", group = "LensIp" },
-	status("2", "LensHttp2xx"),
-	status("3", "LensHttp3xx"),
-	status("4", "LensHttp4xx"),
-	status("5", "LensHttp5xx"),
-	level("trace", "LensLevelTrace"),
-	level("debug", "LensLevelDebug"),
-	level("info", "LensLevelInfo"),
-	level("warn", "LensLevelWarn"),
-	level("warning", "LensLevelWarn"),
-	level("error", "LensLevelError"),
-	level("fatal", "LensLevelFatal"),
-	level("critical", "LensLevelFatal"),
-	level("panic", "LensLevelFatal"),
+	{ pattern = "%d%d%d%d%-%d%d%-%d%d", group = "LensMuted" },
+	{ pattern = "%d%d:%d%d:%d%d", group = "LensMuted" },
+	status("4", "LensWarn"),
+	status("5", "LensError"),
+	level("trace", "LensMuted"),
+	level("debug", "LensMuted"),
+	level("warn", "LensWarn"),
+	level("warning", "LensWarn"),
+	level("error", "LensError"),
+	level("fatal", "LensError"),
+	level("critical", "LensError"),
+	level("panic", "LensError"),
 }
 
 ---Plain words from a KQL search, like "timeout" in "timeout and level: error".
