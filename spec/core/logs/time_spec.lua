@@ -1,0 +1,38 @@
+---@diagnostic disable: need-check-nil
+local time = require("lens.core.logs.time")
+
+describe("time", function()
+	it("parses ISO timestamps with zones and fractions", function()
+		assert.are.equal(1766937104123, time.parse("2025-12-28T15:51:44.123Z"))
+		assert.are.equal(1766937104000, time.parse("2025-12-28T16:51:44+01:00"))
+		assert.are.equal(1766937104123, time.parse("2025-12-28 15:51:44,123456Z"))
+	end)
+
+	it("parses epoch numbers in any unit", function()
+		assert.are.equal(1766937104000, time.parse(1766937104))
+		assert.are.equal(1766937104123, time.parse(1766937104123))
+		assert.are.equal(1766937104123, time.parse("1766937104123456789"))
+	end)
+
+	it("parses common log format", function()
+		assert.are.equal(1766937104000, time.parse("28/Dec/2025:16:51:44 +0100"))
+	end)
+
+	it("resolves relative and absolute ranges", function()
+		local r = time.resolve("15m", 1000000000)
+		assert.are.equal(1000000000 - 900000, r.from)
+		assert.are.equal("Last 15m", time.label("15m"))
+		assert.are.equal(nil, time.resolve("all").from)
+		local abs = time.resolve("2025-12-28T10:00:00Z..now", 5)
+		assert.are.equal(time.parse("2025-12-28T10:00:00Z"), abs.from)
+		assert.are.equal(5, abs.to)
+		assert.are.equal(abs.from, time.resolve("2025-12-28T10:00Z..now", 5).from, "seconds are optional")
+		local _, err = time.resolve("yesterday-ish")
+		assert.matches("invalid time range", err)
+	end)
+
+	it("formats milliseconds", function()
+		assert.matches("%.123$", time.format(1766937104123, "%H:%M:%S.%L"))
+		assert.are.equal("2025-12-28T15:51:44.123Z", time.iso(1766937104123))
+	end)
+end)

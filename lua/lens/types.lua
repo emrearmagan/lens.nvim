@@ -14,7 +14,6 @@
 ---@class LensRange
 ---@field from integer|nil Unix time in ms, nil for no start
 ---@field to integer|nil Unix time in ms, nil for now
----@field label string
 
 ---@class LensRequest
 ---@field query string
