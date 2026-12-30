@@ -7,7 +7,7 @@ local M = {}
 ---@class LensCommand
 ---@field name string
 ---@field run fun(args: string[])
----@field complete? fun(arglead: string, typed: string): string[]
+---@field complete? fun(arglead: string): string[]
 
 ---@type LensCommand[]
 local commands = {}
@@ -27,38 +27,17 @@ local function find(name)
 	end
 end
 
----@param arglead string
----@param typed string
----@return string[]
-local function complete_open(arglead, typed)
-	local name, rest = typed:match("^(%S+)%s+(.*)$")
-	if not name then
+register({
+	name = "open",
+	run = function(args)
+		require("lens").open(args[1])
+	end,
+	complete = function(arglead)
 		local names = vim.tbl_map(function(source)
 			return source.name
 		end, config.sources)
 		return util.prefixed(names, arglead)
-	end
-
-	local source = config.source(name)
-	if not source then
-		return {}
-	end
-
-	-- Neovim only replaces the last word, so "All l" completes to "logs", not "All logs".
-	local views = vim.tbl_map(function(view)
-		return view.name
-	end, source.views)
-	return vim.tbl_map(function(view)
-		return view:sub(#rest - #arglead + 1)
-	end, util.prefixed(views, rest))
-end
-
-register({
-	name = "open",
-	run = function(args)
-		require("lens").open({ source = args[1], view = args[2] and table.concat(args, " ", 2) or nil })
 	end,
-	complete = complete_open,
 })
 
 register({
@@ -88,19 +67,20 @@ end
 ---@return string[]
 local function complete(arglead, cmdline, cursorpos)
 	local words = vim.split(vim.trim(cmdline:sub(1, cursorpos)), "%s+")
-	if #words == 1 or (#words == 2 and arglead ~= "") then
+	local position = arglead == "" and #words + 1 or #words
+	if position == 2 then
 		local names = vim.tbl_map(function(command)
 			return command.name
 		end, commands)
 		return util.prefixed(names, arglead)
 	end
 
-	local command = find(words[2])
+	local command = position == 3 and find(words[2])
 	if not (command and command.complete) then
 		return {}
 	end
 
-	return command.complete(arglead, cmdline:sub(1, cursorpos):match("^%s*%S+%s+%S+%s+(.*)$") or "")
+	return command.complete(arglead)
 end
 
 function M.setup()

@@ -34,7 +34,7 @@ describe("sources", function()
 		local demo = config.sources[1] --[[@as LensFileSource]]
 		assert.are.equal(1, #config.sources)
 		assert.are.equal("file", demo.type)
-		assert.are.equal(1, vim.fn.filereadable(demo.path))
+		assert.are.equal(1, vim.fn.filereadable(demo.path --[[@as string]]))
 		assert.are.equal("demo", demo.name)
 	end)
 

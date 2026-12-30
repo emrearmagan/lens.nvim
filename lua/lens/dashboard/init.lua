@@ -1,3 +1,5 @@
+local bar = require("lens.ui.statusline")
+local config = require("lens.config")
 local controller = require("lens.dashboard.controller")
 local keymaps = require("lens.dashboard.keymaps")
 local results = require("lens.dashboard.render.results")
@@ -14,12 +16,6 @@ local augroup = vim.api.nvim_create_augroup("lens.dashboard", { clear = true })
 ---@return boolean
 local function is_open()
 	return state.win ~= nil and vim.api.nvim_win_is_valid(state.win)
-end
-
-local function render()
-	local out = results.render(state.view, vim.api.nvim_win_get_width(state.win))
-	util.set(state.buf, ns, out.lines, out.hls)
-	statusline.refresh()
 end
 
 local function open_tab()
@@ -54,39 +50,61 @@ local function open_tab()
 	vim.api.nvim_create_autocmd({ "VimResized", "WinResized" }, {
 		group = augroup,
 		callback = function()
-			-- The window can be gone before the scheduled close runs.
-			if is_open() then
-				render()
-			end
+			M.render()
 		end,
 	})
 end
 
----@param view LensView
-function M.show(view)
-	local previous = state.view
-	state.view = view
-	if not previous or previous.source ~= view.source then
-		keymaps.bind(state.buf, view.source)
+function M.render()
+	if not is_open() then
+		return
 	end
 
-	render()
+	local out = results.render({
+		view = state.view,
+		language = controller.language(),
+		range = controller.range(),
+		result = state.result,
+		width = vim.api.nvim_win_get_width(state.win),
+	})
+	util.set(state.buf, ns, out.lines, out.hls)
+	if out.first and vim.api.nvim_win_get_cursor(state.win)[1] < out.first then
+		vim.api.nvim_win_set_cursor(state.win, { out.first, 0 })
+	end
+	statusline.refresh()
 end
 
----@param opts? { source?: string, view?: string }
-function M.open(opts)
-	local view = controller.from_opts(opts or {})
-	if not view then
-		return
+---@param source LensSource
+---@param view? LensViewConfig
+function M.show(source, view)
+	if source ~= state.source then
+		keymaps.bind(state.buf, source)
+	end
+	state.source = source
+	state.view = view or {}
+	controller.run()
+end
+
+---@param name? string
+function M.open(name)
+	local source = config.sources[1]
+	if name then
+		source = config.source(name)
+		if not source then
+			return bar.notify("Unknown source: " .. name, vim.log.levels.ERROR)
+		end
 	end
 
 	if is_open() then
 		vim.api.nvim_set_current_win(state.win)
+		if not name then
+			return
+		end
 	else
 		open_tab()
 	end
 
-	M.show(view)
+	M.show(source, source.views[1])
 end
 
 function M.close()

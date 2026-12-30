@@ -2,16 +2,16 @@
 ---@field tabpage integer|nil
 ---@field win integer|nil
 ---@field buf integer|nil
----@field view LensView|nil
+---@field source LensSource|nil
+---@field view LensViewConfig|nil
+---@field result LensResult|string|nil
+---@field search_id integer
 local M = {
-	tabpage = nil,
-	win = nil,
-	buf = nil,
-	view = nil,
+	search_id = 0,
 }
 
 function M.reset()
-	M.tabpage, M.win, M.buf, M.view = nil, nil, nil, nil
+	M.tabpage, M.win, M.buf, M.source, M.view = nil, nil, nil, nil, nil
 end
 
 return M

@@ -2,27 +2,16 @@ local config = require("lens.config")
 local icons = require("lens.ui.icons")
 local providers = require("lens.providers")
 local state = require("lens.dashboard.state")
-local statusline = require("lens.ui.statusline")
+local time = require("lens.core.logs.time")
 local util = require("lens.core.util")
 
 local M = {}
 
----@class LensView
----@field name string
----@field configured LensViewConfig|nil
----@field source LensSource
----@field query string
----@field language LensLanguage
----@field range string
----@field target string|nil
-
----@param source LensSource
----@param name string|nil
 ---@return LensLanguage
-local function language_of(source, name)
-	local languages = providers.get(source.type).languages
+function M.language()
+	local languages = providers.get(state.source.type).languages
 	for _, language in ipairs(languages) do
-		if language.name == name then
+		if language.name == state.view.language then
 			return language
 		end
 	end
@@ -30,83 +19,51 @@ local function language_of(source, name)
 	return languages[1]
 end
 
----@param source LensSource
----@param configured? LensViewConfig
----@return LensView
-local function new(source, configured)
-	local spec = configured or {}
-
-	return {
-		name = spec.name or "Search",
-		configured = configured,
-		source = source,
-		query = spec.query or "",
-		language = language_of(source, spec.language),
-		range = spec.range or source.range or config.options.range,
-		target = spec.target,
-	}
+---@return string
+function M.range()
+	return state.view.range or state.source.range or config.options.range
 end
 
----@param source LensSource
----@return LensView
-local function first(source)
-	return new(source, source.views[1])
-end
-
----@param source LensSource
----@param name string
----@return LensViewConfig|nil
-local function find_view(source, name)
-	for _, view in ipairs(source.views) do
-		if view.name == name then
-			return view
-		end
-	end
-end
-
----@param opts { source?: string, view?: string }
----@return LensView|nil
-function M.from_opts(opts)
-	local source = state.view and state.view.source or config.sources[1]
-	if opts.source then
-		source = config.source(opts.source)
-		if not source then
-			statusline.notify("Unknown source: " .. opts.source, vim.log.levels.ERROR)
-			return nil
-		end
+function M.run()
+	state.search_id = state.search_id + 1
+	local id = state.search_id
+	local range, err = time.resolve(M.range())
+	state.result = err
+	if range then
+		providers.get(state.source.type).search(state.source, {
+			query = state.view.query or "",
+			language = M.language().name,
+			filters = state.view.filters or {},
+			range = range,
+			sort = state.view.sort or "desc",
+			size = config.options.page_size,
+			target = state.view.target,
+		}, function(serr, result)
+			if id == state.search_id then
+				state.result = result or serr
+				require("lens.dashboard").render()
+			end
+		end)
 	end
 
-	if opts.view then
-		local configured = find_view(source, opts.view)
-		if not configured then
-			statusline.notify(string.format("No view %s on %s", opts.view, source.name), vim.log.levels.ERROR)
-			return nil
-		end
-		return new(source, configured)
-	end
-
-	if not opts.source and state.view then
-		return state.view
-	end
-
-	return first(source)
+	require("lens.dashboard").render()
 end
 
 ---@param view LensViewConfig
 function M.switch_view(view)
-	require("lens.dashboard").show(new(state.view.source, view))
+	require("lens.dashboard").show(state.source, view)
 end
 
 ---@param delta integer
 function M.cycle_view(delta)
-	local views = state.view.source.views
+	local views = state.source.views
 	if #views > 0 then
-		M.switch_view(util.cycle(views, state.view.configured, delta))
+		M.switch_view(util.cycle(views, state.view, delta))
 	end
 end
 
 function M.pick_source()
-	local current = state.view.source
+	local current = state.source
 	vim.ui.select(config.sources, {
 		prompt = "Source",
 		format_item = function(source)
@@ -115,7 +72,7 @@ function M.pick_source()
 		end,
 	}, function(source)
 		if source and source ~= current then
-			require("lens.dashboard").show(first(source))
+			require("lens.dashboard").show(source, source.views[1])
 		end
 	end)
 end

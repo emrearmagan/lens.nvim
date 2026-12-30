@@ -14,9 +14,9 @@ function M.setup(opts)
 	require("lens.commands").setup()
 end
 
----@param opts? { source?: string, view?: string }
-function M.open(opts)
-	require("lens.dashboard").open(opts)
+---@param source? string
+function M.open(source)
+	require("lens.dashboard").open(source)
 end
 
 function M.close()
