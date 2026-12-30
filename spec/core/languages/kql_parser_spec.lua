@@ -1,0 +1,20 @@
+---@diagnostic disable: need-check-nil
+local kql = require("lens.core.languages.kql_parser")
+
+describe("kql_parser", function()
+	it("parses KQL", function()
+		local node = kql.parse("service.name: checkout and not (level: error or level: warn) and status >= 500")
+		assert.are.equal("and", node.kind)
+		assert.are.equal("not", node.items[2].kind)
+		assert.are.equal("range", node.items[3].kind)
+		assert.are.same({ kind = "exists", field = "trace.id" }, kql.parse("trace.id: *"))
+		assert.are.same({ kind = "match", value = "hello world", wildcard = false }, kql.parse("hello world"))
+	end)
+
+	it("reports syntax errors", function()
+		local _, err = kql.parse('message: "open')
+		assert.matches("unclosed quote", err)
+		_, err = kql.parse("level: (error or")
+		assert.matches("expected a value", err)
+	end)
+end)
