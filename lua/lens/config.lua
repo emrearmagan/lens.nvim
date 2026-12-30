@@ -12,6 +12,33 @@ local M = {}
 ---@field command? table<string, LensCommandSource>
 ---@field [string] table<string, table> Sources of your own providers
 
+---Example:
+---  views = {
+---    {
+---      name = "Errors",
+---      key = "1",
+---      query = "level: error",
+---      language = "kql",
+---      filters = { { field = "service", value = "checkout" } },
+---      columns = { "time", "service", "message" },
+---      widths = { service = 20 },
+---      range = "1h",
+---      sort = "desc",
+---      target = "logs-*",
+---    },
+---  }
+---@class LensViewConfig
+---@field name? string
+---@field key? string
+---@field query? string
+---@field language? string
+---@field filters? LensFilter[]
+---@field columns? string[] Field names, plus "time" for the record's timestamp and "document" for all its fields
+---@field widths? table<string, integer>
+---@field range? string
+---@field sort? "desc"|"asc"
+---@field target? string Index, container or file
+
 ---@class LensConfig
 M.defaults = {
 	---@type LensSources
@@ -33,7 +60,6 @@ M.defaults = {
 	ui = {
 		-- strftime format of the time column, %L is milliseconds.
 		time_format = "%Y-%m-%d %H:%M:%S.%L",
-		-- Your own colors in the results: { pattern = "lua pattern", group = "HlGroup" } or color = "#rrggbb".
 		---@type LensHighlightRule[]
 		highlights = {},
 		sidebar = { open = false, width = 36 },
