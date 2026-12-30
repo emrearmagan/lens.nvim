@@ -100,7 +100,7 @@ function M.open(name)
 	if name then
 		source = config.source(name)
 		if not source then
-			return bar.notify("Unknown source: " .. name, vim.log.levels.ERROR)
+			return bar.notify("Unknown source: " .. name, "error")
 		end
 	end
 

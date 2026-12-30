@@ -3,7 +3,8 @@ local keymaps = require("lens.core.keymaps")
 local M = {}
 
 local SPINNER = { "⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏" }
-local GROUPS = { [vim.log.levels.ERROR] = "LensFooterError", [vim.log.levels.WARN] = "LensFooterWarn" }
+local GROUPS = { success = "LensFooterSuccess", warn = "LensFooterWarn", error = "LensFooterError" }
+local LEVELS = { warn = vim.log.levels.WARN, error = vim.log.levels.ERROR }
 
 ---@alias LensSegment { [1]: string, [2]?: string }
 
@@ -140,11 +141,11 @@ function Statusline:refresh()
 end
 
 ---@param text string
----@param level? integer
+---@param level? "success"|"warn"|"error"
 function M.notify(text, level)
 	local s = current()
 	if not s then
-		return vim.notify(text, level or vim.log.levels.INFO, { title = "Lens" })
+		return vim.notify(text, LEVELS[level] or vim.log.levels.INFO, { title = "Lens" })
 	end
 
 	local notice = s.notice
@@ -158,7 +159,7 @@ function M.notify(text, level)
 			notice.text = ""
 			vim.cmd("redrawstatus!")
 		end
-	end, level == vim.log.levels.ERROR and 6000 or 3000)
+	end, level == "error" and 6000 or 3000)
 end
 
 ---@param id integer

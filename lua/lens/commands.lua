@@ -55,7 +55,7 @@ local function run(args)
 
 	local command = find(args[1])
 	if not command then
-		return statusline.notify("Unknown command: " .. args[1], vim.log.levels.ERROR)
+		return statusline.notify("Unknown command: " .. args[1], "error")
 	end
 
 	command.run(vim.list_slice(args, 2))

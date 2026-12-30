@@ -3,4 +3,6 @@ return {
 	dot = "●",
 	error = "✗",
 	clock = "◷",
+	include = "+",
+	exclude = "−",
 }

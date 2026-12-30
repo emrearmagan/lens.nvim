@@ -10,34 +10,7 @@ local util = require("lens.ui.util")
 
 local M = {}
 
----@param query string
----@param language LensLanguage
----@param range string
----@param width integer
----@return string
----@return LensHighlight[]
-local function query_line(query, language, range, width)
-	local right = language.label .. "  " .. icons.clock .. " " .. range .. " "
-	local prefix = " " .. icons.prompt .. " "
-	local room = width - util.width(right)
-	local empty = query == ""
-	local body = util.truncate(
-		empty and ("Search" .. keymaps.hint("ui.search")) or util.oneline(query),
-		room - util.width(prefix) - 2
-	)
-	local line = util.pad(prefix .. body, room) .. right
-
-	local clock = #line - #right + #language.label + 2
-	local hls = {
-		{ line = 1, col = 1, end_col = 1 + #icons.prompt, group = "LensMuted" },
-		{ line = 1, col = clock, end_col = clock + #icons.clock, group = "LensMuted" },
-	}
-	if empty then
-		hls[#hls + 1] = { line = 1, col = #prefix, end_col = #prefix + #body, group = "LensMuted" }
-	end
-
-	return line, hls
-end
+local FILTER_VALUE = 15
 
 ---@param value any
 ---@return string text
@@ -58,36 +31,59 @@ local function display(value)
 	return util.oneline(record.tostring(value)), false
 end
 
----@param rec LensRecord
----@return string
-local function document(rec)
-	local keys = vim.tbl_keys(rec.fields)
-	table.sort(keys)
+---@param lines string[]
+---@param hls LensHighlight[]
+---@param query string
+---@param language LensLanguage
+---@param range string
+---@param width integer
+local function search(lines, hls, query, language, range, width)
+	local right = language.label .. "  " .. icons.clock .. " " .. range .. " "
+	local prefix = " " .. icons.prompt .. " "
+	local room = width - util.width(right)
+	local empty = query == ""
+	local body = util.truncate(
+		empty and ("Search" .. keymaps.hint("ui.search")) or util.oneline(query),
+		room - util.width(prefix) - 2
+	)
+	local line = util.pad(prefix .. body, room) .. right
 
-	local parts = {}
-	for i, key in ipairs(keys) do
-		parts[i] = key .. ": " .. display(rec.fields[key])
+	local n = #lines
+	local clock = #line - #right + #language.label + 2
+	hls[#hls + 1] = { line = n, col = 1, end_col = 1 + #icons.prompt, group = "LensMuted" }
+	hls[#hls + 1] = { line = n, col = clock, end_col = clock + #icons.clock, group = "LensMuted" }
+	if empty then
+		hls[#hls + 1] = { line = n, col = #prefix, end_col = #prefix + #body, group = "LensMuted" }
 	end
-
-	return table.concat(parts, "  ")
+	lines[n + 1] = line
 end
 
----@param rec LensRecord
----@param column string
----@param fmt string
----@return string text
----@return boolean missing
-local function cell_text(rec, column, fmt)
-	if column == "time" then
-		if rec.time then
-			return time.format(rec.time, fmt), false
-		end
-		return "-", true
-	elseif column == "document" then
-		return document(rec), false
+---@param lines string[]
+---@param hls LensHighlight[]
+---@param list LensFilter[]
+---@param width integer
+local function filters(lines, hls, list, width)
+	if #list == 0 then
+		return
 	end
 
-	return display(rec.fields[column])
+	local n = #lines
+	local line = ""
+	for i, f in ipairs(list) do
+		local chip, key = M.filter_label(f, FILTER_VALUE)
+		local left = #list - i
+		local more = left > 0 and ("   " .. left .. " more") or ""
+		if util.width(line) + 3 + util.width(chip) + util.width(more) > width then
+			local rest = "   " .. (left + 1) .. " more"
+			hls[#hls + 1] = { line = n, col = #line + 3, end_col = #line + #rest, group = "LensMuted" }
+			line = line .. rest
+			break
+		end
+
+		hls[#hls + 1] = { line = n, col = #line + 3, end_col = #line + 3 + #key, group = "LensMuted" }
+		line = line .. "   " .. chip
+	end
+	lines[n + 1] = line
 end
 
 ---@param lines string[]
@@ -122,20 +118,16 @@ local function status(lines, hls, result, width)
 	end
 end
 
----@param opts { view: LensViewConfig, language: LensLanguage, range: string, result: LensResult|string|nil, width: integer }
----@return { lines: string[], hls: LensHighlight[], first: integer|nil }
-function M.render(opts)
-	local query, hls = query_line(opts.view.query or "", opts.language, opts.range, opts.width)
-	local lines = { "", query, "" }
-	local result = opts.result
-	if type(result) ~= "table" or #result.records == 0 then
-		status(lines, hls, result, opts.width)
-		return { lines = lines, hls = hls }
-	end
-
-	local records = result.records
-	local names = opts.view.columns or record.columns(records)
-	local widths = opts.view.widths or {}
+---@param lines string[]
+---@param hls LensHighlight[]
+---@param records LensRecord[]
+---@param view LensViewConfig
+---@param language LensLanguage
+---@param width integer
+---@return integer first
+local function logs(lines, hls, records, view, language, width)
+	local names = view.columns or record.columns(records)
+	local widths = view.widths or {}
 	local fmt = config.options.ui.time_format
 	local columns = {}
 	for i, name in ipairs(names) do
@@ -147,16 +139,28 @@ function M.render(opts)
 	for r, rec in ipairs(records) do
 		texts[r], missing[r] = {}, {}
 		for i, name in ipairs(names) do
-			texts[r][i], missing[r][i] = cell_text(rec, name, fmt)
+			if name == "time" then
+				texts[r][i] = rec.time and time.format(rec.time, fmt) or "-"
+			elseif name == "document" then
+				local keys = vim.tbl_keys(rec.fields)
+				table.sort(keys)
+				local parts = {}
+				for j, key in ipairs(keys) do
+					parts[j] = key .. ": " .. display(rec.fields[key])
+				end
+				texts[r][i] = table.concat(parts, "  ")
+			else
+				texts[r][i], missing[r][i] = display(rec.fields[name])
+			end
 		end
 	end
 
-	local grid = tbl.render(columns, texts, opts.width)
+	local grid = tbl.render(columns, texts, width)
 	hls[#hls + 1] = { line = #lines, col = 0, end_col = #grid.header, group = "LensMuted" }
 	lines[#lines + 1] = grid.header
 
 	local first = #lines + 1
-	local rules = highlight.rules(opts.view.query, opts.language.name)
+	local rules = highlight.rules(view.query, language.name)
 	for r, line in ipairs(grid.lines) do
 		local n = #lines
 		for i, cell in ipairs(grid.cells[r]) do
@@ -178,6 +182,37 @@ function M.render(opts)
 		lines[n + 1] = line
 	end
 
+	return first
+end
+
+---@param filter LensFilter
+---@param max? integer
+---@return string label
+---@return string key
+function M.filter_label(filter, max)
+	local key = (filter.negate and icons.exclude or icons.include) .. filter.field .. ": "
+	local value = filter.value == nil and "*" or util.oneline(record.tostring(filter.value))
+	if max then
+		value = util.truncate(value, max)
+	end
+	return key .. value, key
+end
+
+---@param opts { view: LensViewConfig, language: LensLanguage, range: string, result: LensResult|string|nil, width: integer }
+---@return { lines: string[], hls: LensHighlight[], first: integer|nil }
+function M.render(opts)
+	local lines, hls = { "" }, {}
+	search(lines, hls, opts.view.query or "", opts.language, opts.range, opts.width)
+	filters(lines, hls, opts.view.filters or {}, opts.width)
+	lines[#lines + 1] = ""
+
+	local result = opts.result
+	if type(result) ~= "table" or #result.records == 0 then
+		status(lines, hls, result, opts.width)
+		return { lines = lines, hls = hls }
+	end
+
+	local first = logs(lines, hls, result.records, opts.view, opts.language, opts.width)
 	return { lines = lines, hls = hls, first = first }
 end
 

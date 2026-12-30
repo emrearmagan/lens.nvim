@@ -10,6 +10,7 @@ local KEYS = {
 	{ "ui.search", "Edit the query", controller.edit_query },
 	{ "logs.history", "Recent searches", controller.pick_history },
 	{ "logs.time_range", "Time range", controller.pick_range },
+	{ "logs.filters", "Remove filters", controller.pick_filter },
 	{ "ui.next_page", "Next page", controller.next_page },
 	{ "ui.previous_page", "Previous page", controller.previous_page },
 	{ "ui.first_page", "First page", controller.first_page },

@@ -5,6 +5,7 @@ local inspector = require("lens.dashboard.panel.inspector")
 local prompt = require("lens.ui.prompt")
 local providers = require("lens.providers")
 local query = require("lens.completion.query")
+local results = require("lens.dashboard.render.results")
 local state = require("lens.dashboard.state")
 local statusline = require("lens.ui.statusline")
 local time = require("lens.core.logs.time")
@@ -32,6 +33,7 @@ local function fetch(page)
 					query = req.query,
 					source = name,
 					language = req.language,
+					filters = req.filters,
 					total = result and result.total,
 				})
 			end
@@ -61,16 +63,21 @@ local function under_cursor()
 	return result.records[i], total and (n .. " of " .. ui.number(total)) or n
 end
 
----@param text string
----@param language string
----@param range string
-local function search(text, language, range)
-	if text == (state.view.query or "") and language == M.language().name and range == M.range() then
+---@param changes { query?: string, language?: string, range?: string, filters?: LensFilter[] }
+local function search(changes)
+	local current = {
+		query = state.view.query or "",
+		language = M.language().name,
+		range = M.range(),
+		filters = state.view.filters or {},
+	}
+	local wanted = vim.tbl_extend("force", current, changes)
+	if vim.deep_equal(wanted, current) then
 		return M.run()
 	end
 
-	local view = vim.deepcopy(state.view)
-	view.name, view.key, view.query, view.language, view.range = nil, nil, text, language, range
+	local view = vim.tbl_extend("force", vim.deepcopy(state.view), wanted)
+	view.name, view.key = nil, nil
 	M.switch_view(view)
 end
 
@@ -145,7 +152,7 @@ function M.edit_query()
 			return query.candidates({ language = M.language(), records = records, known = {} }, arglead, before)
 		end,
 		on_submit = function(text)
-			search(vim.trim(text), M.language().name, M.range())
+			search({ query = vim.trim(text) })
 		end,
 	})
 end
@@ -158,9 +165,14 @@ function M.pick_history()
 		return statusline.notify("No searches yet")
 	end
 
-	local width, digits = 0, 0
+	local labels, width, digits = {}, 0, 0
 	for _, entry in ipairs(entries) do
-		width = math.max(width, ui.width(entry.query))
+		local parts = { entry.query ~= "" and entry.query or nil }
+		for _, f in ipairs(entry.filters or {}) do
+			parts[#parts + 1] = results.filter_label(f)
+		end
+		labels[entry] = table.concat(parts, "   ")
+		width = math.max(width, ui.width(labels[entry]))
 		digits = math.max(digits, #(entry.total and ui.number(entry.total) or ""))
 	end
 
@@ -170,14 +182,14 @@ function M.pick_history()
 			local total = entry.total and ui.number(entry.total) or ""
 			return string.format(
 				"%s   %s   %s",
-				ui.pad(entry.query, math.min(width, 50)),
+				ui.pad(labels[entry], math.min(width, 50)),
 				string.rep(" ", digits - #total) .. total,
 				time.ago(entry.time)
 			)
 		end,
 	}, function(entry)
 		if entry then
-			search(entry.query, entry.language, M.range())
+			search({ query = entry.query, language = entry.language, filters = entry.filters or {} })
 		end
 	end)
 end
@@ -191,7 +203,7 @@ function M.pick_range()
 		end,
 	}, function(range)
 		if range then
-			search(state.view.query or "", M.language().name, range)
+			search({ range = range })
 		end
 	end)
 end
@@ -229,6 +241,40 @@ function M.pick_source()
 	end)
 end
 
+---@param filter LensFilter
+function M.filter(filter)
+	local filters = {}
+	for _, f in ipairs(state.view.filters or {}) do
+		if f.field ~= filter.field or not vim.deep_equal(f.value, filter.value) then
+			filters[#filters + 1] = f
+		end
+	end
+	filters[#filters + 1] = filter
+	search({ filters = filters })
+end
+
+function M.pick_filter()
+	local filters = state.view.filters or {}
+	if #filters == 0 then
+		return statusline.notify("No filters")
+	end
+
+	local items = { "Clear all" }
+	for _, f in ipairs(filters) do
+		items[#items + 1] = results.filter_label(f)
+	end
+
+	vim.ui.select(items, { prompt = "Remove filter" }, function(_, i)
+		if i == 1 then
+			search({ filters = {} })
+		elseif i then
+			local rest = vim.deepcopy(filters)
+			table.remove(rest, i - 1)
+			search({ filters = rest })
+		end
+	end)
+end
+
 function M.refresh_inspector()
 	local rec, position = under_cursor()
 	if inspector.is_open() and rec then
@@ -243,7 +289,7 @@ function M.toggle_inspector()
 
 	local rec, position = under_cursor()
 	if rec then
-		local win = inspector.open(state.win)
+		local win = inspector.open(state.win, M.filter)
 		require("lens.dashboard.statusline").attach(win)
 		inspector.show(rec, position)
 	end

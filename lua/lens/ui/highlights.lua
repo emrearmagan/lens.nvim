@@ -30,6 +30,7 @@ local function groups()
 	local accent = fg("Function") or fg("Identifier")
 	local warn = fg("DiagnosticWarn") or fg("WarningMsg")
 	local err = fg("DiagnosticError") or fg("ErrorMsg")
+	local ok = fg("DiagnosticOk") or fg("String")
 	local footer = bg("StatusLine") or bg("Pmenu")
 
 	return {
@@ -41,6 +42,7 @@ local function groups()
 		LensFooter = { fg = text, bg = footer },
 		LensFooterMuted = { fg = muted, bg = footer },
 		LensFooterActive = { fg = text, bg = footer, bold = true },
+		LensFooterSuccess = { fg = ok, bg = footer },
 		LensFooterWarn = { fg = warn, bg = footer },
 		LensFooterError = { fg = err, bg = footer },
 	}

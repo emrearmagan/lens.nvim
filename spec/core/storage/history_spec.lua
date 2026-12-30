@@ -29,4 +29,22 @@ describe("history", function()
 			{ query = "status: 500", source = "vl", language = "logsql" },
 		}, list)
 	end)
+
+	it("keeps the same query with other filters apart", function()
+		local api = { { field = "service", value = "api" } }
+		history.add({ query = "level: error", source = "es", language = "kql" })
+		history.add({ query = "level: error", source = "es", language = "kql", filters = api })
+		history.add({ query = "", source = "es", language = "kql", filters = api })
+		history.add({ query = "level: error", source = "es", language = "kql", filters = {} })
+
+		local list = history.list()
+		for _, entry in ipairs(list) do
+			entry.time = nil
+		end
+		assert.are.same({
+			{ query = "level: error", source = "es", language = "kql" },
+			{ query = "", source = "es", language = "kql", filters = api },
+			{ query = "level: error", source = "es", language = "kql", filters = api },
+		}, list)
+	end)
 end)

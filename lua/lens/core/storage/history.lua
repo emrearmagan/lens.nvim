@@ -10,6 +10,7 @@ local LIMIT = 100
 ---@field query string
 ---@field source string
 ---@field language string
+---@field filters? LensFilter[]
 ---@field total? integer
 ---@field time integer
 
@@ -20,19 +21,21 @@ function M.list()
 	return type(list) == "table" and list or {}
 end
 
----@param entry { query: string, source: string, language: string, total?: integer }
+---@param entry { query: string, source: string, language: string, filters?: LensFilter[], total?: integer }
 function M.add(entry)
-	if vim.trim(entry.query) == "" then
+	local filters = entry.filters and #entry.filters > 0 and entry.filters or nil
+	if vim.trim(entry.query) == "" and not filters then
 		return
 	end
 
 	local list = vim.tbl_filter(function(e)
-		return e.query ~= entry.query or e.source ~= entry.source
+		return e.query ~= entry.query or e.source ~= entry.source or not vim.deep_equal(e.filters, filters)
 	end, M.list())
 	table.insert(list, 1, {
 		query = entry.query,
 		source = entry.source,
 		language = entry.language,
+		filters = filters,
 		total = entry.total,
 		time = time.now(),
 	})
