@@ -82,6 +82,30 @@ describe("search", function()
 		assert.are.equal(0, count("tags: \\*"), "an escaped star is a plain star")
 	end)
 
+	it("matches whole words", function()
+		local records = {
+			rec(1, "watch mode on"),
+			rec(2, "started watching files"),
+			rec(3, "file-watch ready"),
+			rec(4, "rewatched"),
+		}
+		local function found(q)
+			return vim.tbl_map(function(r)
+				return r.fields.message
+			end, assert(search.filter(records, req({ query = q }))))
+		end
+
+		assert.are.same({ "watch mode on", "file-watch ready" }, found("watch"))
+		assert.are.same({ "watch mode on", "file-watch ready" }, found("message: watch"))
+		assert.are.same({ "watch mode on", "file-watch ready" }, found('message: "watch"'))
+		assert.are.same({ "file-watch ready" }, found('"file watch"'))
+		assert.are.same({ "watch mode on", "started watching files", "file-watch ready" }, found("message: watch*"))
+		assert.are.same(
+			{ "watch mode on", "started watching files", "file-watch ready", "rewatched" },
+			found("message: *watch*")
+		)
+	end)
+
 	it("applies filters", function()
 		assert.are.equal(2, count("", { { field = "service", value = "checkout" } }))
 		assert.are.equal(1, count("", { { field = "service", value = "checkout", negate = true } }))

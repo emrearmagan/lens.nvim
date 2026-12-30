@@ -21,7 +21,10 @@ local function query_line(query, language, range, width)
 	local prefix = " " .. icons.prompt .. " "
 	local room = width - util.width(right)
 	local empty = query == ""
-	local body = util.truncate(empty and "Search" or util.oneline(query), room - util.width(prefix) - 2)
+	local body = util.truncate(
+		empty and ("Search" .. keymaps.hint("ui.search")) or util.oneline(query),
+		room - util.width(prefix) - 2
+	)
 	local line = util.pad(prefix .. body, room) .. right
 
 	local hls = {
@@ -107,7 +110,10 @@ local function status(lines, hls, result, width)
 			end
 		end
 		add("")
-		add("  Try again" .. keymaps.hint("ui.refresh_view"), "LensMuted")
+		add(
+			"  Edit the query" .. keymaps.hint("ui.search") .. " or try again" .. keymaps.hint("ui.refresh_view"),
+			"LensMuted"
+		)
 	elseif result then
 		add("  No results", "LensMuted")
 	else

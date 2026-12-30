@@ -1,6 +1,8 @@
 local config = require("lens.config")
 local icons = require("lens.ui.icons")
+local prompt = require("lens.ui.prompt")
 local providers = require("lens.providers")
+local query = require("lens.completion.query")
 local state = require("lens.dashboard.state")
 local time = require("lens.core.logs.time")
 local ui = require("lens.ui.util")
@@ -48,6 +50,28 @@ function M.run()
 	end
 
 	require("lens.dashboard").render()
+end
+
+function M.edit_query()
+	prompt.open({
+		prompt = M.language().label,
+		default = state.view.query or "",
+		complete = function(arglead, before)
+			local result = state.result
+			local records = type(result) == "table" and result.records or {}
+			return query.candidates({ language = M.language(), records = records, known = {} }, arglead, before)
+		end,
+		on_submit = function(text)
+			text = vim.trim(text)
+			if text == (state.view.query or "") then
+				return M.run()
+			end
+
+			local view = vim.deepcopy(state.view)
+			view.name, view.key, view.query = nil, nil, text
+			M.switch_view(view)
+		end,
+	})
 end
 
 ---@param view LensViewConfig

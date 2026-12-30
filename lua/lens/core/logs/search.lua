@@ -27,17 +27,6 @@ local function glob(value)
 	return "^" .. escaped .. "$"
 end
 
----All values of a record in one lowercase string.
----@param rec LensRecord
----@return string
-local function haystack(rec)
-	local parts = {}
-	for _, v in pairs(rec.fields) do
-		parts[#parts + 1] = lower(v)
-	end
-	return table.concat(parts, "\n")
-end
-
 ---The values of a field. A * in the name matches many fields, a list gives many values.
 ---@param rec LensRecord
 ---@param field string
@@ -67,23 +56,22 @@ local function values_of(rec, field)
 	return out
 end
 
----@param s string
+-- Whole words, so watch finds file-watch but not watching.
 ---@param word string
----@return boolean
-local function has_word(s, word)
-	local init = 1
-	while true do
-		local a, b = s:find(word, init, true)
-		if not a then
-			return false
-		end
-		local before = a > 1 and s:sub(a - 1, a - 1) or ""
-		local after = s:sub(b + 1, b + 1)
-		if not before:match("[%w_]") and not after:match("[%w_]") then
-			return true
-		end
-		init = a + 1
+---@param wildcard boolean|nil
+---@return string
+local function word_pattern(word, wildcard)
+	local pat = word:gsub("[%^%$%(%)%%%.%[%]%+%-%?%*]", "%%%0")
+	if wildcard then
+		pat = pat:gsub("%%%*", "%%S*")
 	end
+	if word:find("^[%w_]") then
+		pat = "%f[%w_]" .. pat
+	end
+	if word:find("[%w_]$") then
+		pat = pat .. "%f[^%w_]"
+	end
+	return pat
 end
 
 ---@param v any
@@ -93,26 +81,18 @@ local function value_matches(v, node)
 	local s = lower(v)
 	local want = node.value:lower()
 	if node.phrase then
-		return s:find(want, 1, true) ~= nil
-	end
-	if node.wildcard then
-		local pat = glob(want)
-		if s:match(pat) then
-			return true
+		local words = {}
+		for word in want:gmatch("[%w_]+") do
+			words[#words + 1] = word
 		end
-		for word in s:gmatch("%S+") do
-			if word:match(pat) then
-				return true
-			end
-		end
-		return false
+		return s:find("%f[%w_]" .. table.concat(words, "[^%w_]+") .. "%f[^%w_]") ~= nil
 	end
 	if type(v) == "number" and tonumber(want) then
 		return v == tonumber(want)
 	end
-	-- Unquoted words match any of them, like Kibana.
+	-- Unquoted words match any of them.
 	for word in want:gmatch("%S+") do
-		if has_word(s, word) then
+		if s:find(word_pattern(word, node.wildcard)) then
 			return true
 		end
 	end
@@ -178,25 +158,7 @@ local function matches(rec, node)
 		end
 		return false
 	end
-	if node.field == nil then
-		local hay = haystack(rec)
-		local want = node.value:lower()
-		if node.phrase then
-			return hay:find(want, 1, true) ~= nil
-		end
-		for word in want:gmatch("%S+") do
-			if node.wildcard and word:find("*", 1, true) then
-				local pat = glob(word):sub(2, -2):gsub("%.%*", "%%S*")
-				if hay:find(pat) then
-					return true
-				end
-			elseif hay:find(word, 1, true) then
-				return true
-			end
-		end
-		return false
-	end
-	for _, v in ipairs(values_of(rec, node.field)) do
+	for _, v in ipairs(values_of(rec, node.field or "*")) do
 		if value_matches(v, node) then
 			return true
 		end
