@@ -53,8 +53,11 @@ local function check_source(kind, name, source, owners)
 	local label = kind .. "." .. name
 	local problems = {}
 
-	if not providers.get(kind) then
+	local provider = providers.get(kind)
+	if not provider then
 		problems[#problems + 1] = "unknown type " .. kind
+	elseif source.transport and source.transport ~= provider.transport then
+		problems[#problems + 1] = kind .. " can't use transport " .. tostring(source.transport)
 	end
 
 	local oauth = source.oauth or {}

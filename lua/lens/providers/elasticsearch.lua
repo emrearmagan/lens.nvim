@@ -9,8 +9,9 @@
 --           url = "https://es.example.com:9200",
 --           index = "logs-*", -- default "*"
 --           -- time_field = "@timestamp", -- default
---           auth_method = "api_key", -- "api_key", "bearer", "cookie" or "basic"
+--           auth_method = "api_key", -- "api_key", "bearer", "cookie", "basic" or "oauth"
 --           token = vim.env.ES_API_KEY,
+--           -- transport = "mcp", -- url is an MCP server with a search tool
 --         },
 --       },
 --       kibana = {
@@ -27,6 +28,7 @@ local client = require("lens.providers.client")
 local http = require("lens.core.http")
 local languages = require("lens.core.languages")
 local kql = require("lens.core.languages.kql_parser")
+local mcp = require("lens.providers.mcp")
 local record = require("lens.core.logs.record")
 local time = require("lens.core.logs.time")
 local transformers = require("lens.transformers")
@@ -35,10 +37,11 @@ local transformers = require("lens.transformers")
 ---@field index? string Index pattern, default "*"
 ---@field time_field? string Default "@timestamp"
 ---@field space? string Kibana only
+---@field transport? LensTransport Search through the `search` tool of the MCP server at `url`
 
 ---@alias LensEsQuery table<string, any> A piece of query DSL
 
-local M = { languages = { languages.kql, languages.lucene } }
+local M = { languages = { languages.kql, languages.lucene }, transport = "mcp" }
 
 local OPS = { [">"] = "gt", [">="] = "gte", ["<"] = "lt", ["<="] = "lte" }
 
@@ -206,12 +209,58 @@ local function error_message(res, data)
 end
 
 ---@param source LensElasticsearchSource
+---@param path string
+---@param body LensEsQuery|nil
+---@param on_done fun(err: string|nil, data: table<string, any>|nil)
+---@return fun() cancel
+local function send_mcp(source, path, body, on_done)
+	local target = path:match("^/([^/]+)/_search")
+	if not target then
+		vim.schedule(function()
+			on_done("not available over MCP")
+		end)
+		return function() end
+	end
+
+	return mcp.call(source, "search", function(schema)
+		-- The query goes in the object argument, servers call it queryBody or query_body.
+		local args = { index = target }
+		for name, prop in pairs(schema.properties or {}) do
+			if prop.type == "object" then
+				args[name] = body
+			end
+		end
+		return args
+	end, function(err, result)
+		if not result then
+			return on_done(err)
+		end
+
+		local structured = result.structuredContent
+		if type(structured) == "table" and structured.hits then
+			return on_done(nil, structured)
+		end
+		for _, item in ipairs(result.content or {}) do
+			local data = item.type == "text" and http.json(item.text)
+			if data and data.hits then
+				return on_done(nil, data)
+			end
+		end
+		on_done("the MCP search tool has to return the Elasticsearch response")
+	end)
+end
+
+---@param source LensElasticsearchSource
 ---@param method string
 ---@param path string
 ---@param body LensEsQuery|nil
 ---@param on_done fun(err: string|nil, data: table<string, any>|nil)
 ---@return fun() cancel
 local function send(source, method, path, body, on_done)
+	if source.transport == "mcp" then
+		return send_mcp(source, path, body, on_done)
+	end
+
 	local opts = { method = method, json = body }
 
 	if source.type == "kibana" then

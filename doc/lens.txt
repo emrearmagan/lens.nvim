@@ -18,6 +18,7 @@ CONTENTS                                                       *lens-contents*
      Files ................................... |lens-file|
      Commands ................................ |lens-command|
      Authentication .......................... |lens-auth|
+     MCP ..................................... |lens-mcp|
   5. Queries ................................. |lens-queries|
      KQL ..................................... |lens-kql|
      Time ranges ............................. |lens-time-range|
@@ -254,7 +255,7 @@ Sources with a `url` take the login next to it:
 >lua
   prod = {
     url = "https://es.example.com:9200",
-    auth_method = "api_key", -- "api_key", "bearer", "cookie" or "basic"
+    auth_method = "api_key", -- "api_key", "bearer", "cookie", "basic" or "oauth"
     token = vim.env.ES_API_KEY, -- a string, or a function that returns one
     -- For "basic":
     -- basic = { username = "elastic", password = vim.env.ES_PASSWORD },
@@ -288,6 +289,32 @@ The source has to accept bearer tokens from that issuer.
 
 OAuth is new and not tested with every server yet. If it doesn't work for
 you, please open an issue: https://github.com/emrearmagan/lens.nvim/issues
+
+MCP                                                                 *lens-mcp*
+
+Some sources can go through an MCP server instead of their own API. Set
+`transport = "mcp"` and point `url` at the server.
+>lua
+  elasticsearch = {
+    logs = {
+      url = "https://mcp.example.com/mcp",
+      transport = "mcp",
+      index = "logs-*",
+      auth_method = "oauth", -- see |lens-auth|
+      oauth = { client_id = "lens" }, -- the server names its auth server
+    },
+  },
+<
+Elasticsearch and OpenSearch need a `search` tool that takes `index` and the
+query DSL as an object, and returns the raw search response. Only search
+works this way, so there is no index picker and fields come from the logs on
+screen.
+
+VictoriaLogs needs the `query` and `field_names` tools, like the VictoriaLogs
+MCP server: https://github.com/VictoriaMetrics/mcp-victorialogs
+
+MCP is new and not tested with every server yet. If it doesn't work for you,
+please open an issue: https://github.com/emrearmagan/lens.nvim/issues
 ==============================================================================
 5. QUERIES                                                      *lens-queries*
 
