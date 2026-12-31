@@ -50,10 +50,13 @@ local function prepend(records)
 		return M.run(true)
 	end
 
-	for _, rec in ipairs(records) do
-		table.insert(result.records, 1, rec)
+	local all = {}
+	for i = #result.records, 1, -1 do
+		all[#all + 1] = result.records[i]
 	end
-	result.records = vim.list_slice(result.records, 1, config.options.page_size)
+	vim.list_extend(all, records)
+	record.sort(all, "desc")
+	result.records = vim.list_slice(all, 1, config.options.page_size)
 	result.total = result.total and result.total + #records
 	require("lens.dashboard").render()
 end
