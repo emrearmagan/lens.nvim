@@ -135,8 +135,8 @@ local function logs(lines, hls, records, view, language, width)
 	local arrow = view.sort == "asc" and icons.ascending or icons.descending
 	local columns = {}
 	for i, name in ipairs(names) do
-		local fixed = widths[name] or (name == "time" and util.width(time.format(time.now(), fmt)) or nil)
-		columns[i] = { label = name == "time" and (name .. " " .. arrow) or name, width = fixed }
+		local max = widths[name] or (name == "time" and util.width(time.format(time.now(), fmt)) or nil)
+		columns[i] = { label = name == "time" and (name .. " " .. arrow) or name, max = max }
 	end
 
 	local texts, missing = {}, {}

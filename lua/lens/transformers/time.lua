@@ -10,20 +10,20 @@ local time = require("lens.core.logs.time")
 local KEYS = { "@timestamp", "timestamp", "time", "ts", "_time", "t", "datetime", "date", "asctime", "eventTime" }
 
 ---@type LensTransformer
-local function set_time(records, opts)
-	local keys = opts.field and { opts.field } or KEYS
-	for _, rec in ipairs(records) do
-		if opts.field or not rec.time then
-			for _, key in ipairs(keys) do
-				local ms = time.parse(rec.fields[key])
-				if ms then
-					rec.time = ms
-					break
-				end
-			end
+local function set_time(rec, opts)
+	if rec.time and not opts.field then
+		return rec
+	end
+
+	for _, key in ipairs(opts.field and { opts.field } or KEYS) do
+		local ms = time.parse(rec.fields[key])
+		if ms then
+			rec.time = ms
+			break
 		end
 	end
-	return records
+
+	return rec
 end
 
 return set_time

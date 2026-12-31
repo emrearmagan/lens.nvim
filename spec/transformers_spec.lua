@@ -6,9 +6,9 @@ describe("transformers", function()
 	it("changes fields and drops records with a function", function()
 		local list = { { fields = { level = "info" } }, { fields = { level = "debug" } } }
 		local out = transformers.run(list, {
-			function(fields)
-				fields.host = "web1"
-				return fields.level ~= "debug" and fields or nil
+			function(rec)
+				rec.fields.host = "web1"
+				return rec.fields.level ~= "debug" and rec or nil
 			end,
 		})
 		assert.are.equal(1, #out)
@@ -16,17 +16,18 @@ describe("transformers", function()
 	end)
 
 	it("runs registered steps in order", function()
-		transformers.register("first", function(records, opts)
-			return vim.list_slice(records, 1, opts.n)
+		transformers.register("scale", function(rec, opts)
+			rec.fields.n = rec.fields.n * opts.by
+			return rec
 		end)
 		local out = transformers.run({ { fields = { n = 1 } }, { fields = { n = 2 } } }, {
-			{ "first", n = 1 },
-			function(fields)
-				fields.n = fields.n * 10
-				return fields
+			{ "scale", by = 10 },
+			function(rec)
+				rec.fields.n = rec.fields.n + 1
+				return rec
 			end,
 		})
-		assert.are.same({ { fields = { n = 10 } } }, out)
+		assert.are.same({ { fields = { n = 11 } }, { fields = { n = 21 } } }, out)
 	end)
 
 	it("sets the time from a field, or from a common one when missing", function()
@@ -74,15 +75,15 @@ describe("transformers", function()
 
 	it("passes the source to every step", function()
 		local seen = {}
-		transformers.register("seen", function(records, _, source)
+		transformers.register("seen", function(rec, _, source)
 			seen[#seen + 1] = source.name
-			return records
+			return rec
 		end)
 		transformers.run({ { fields = {} } }, {
 			{ "seen" },
-			function(fields, source)
+			function(rec, source)
 				seen[#seen + 1] = source.name
-				return fields
+				return rec
 			end,
 		}, { name = "api", type = "docker" })
 		assert.are.same({ "api", "api" }, seen)

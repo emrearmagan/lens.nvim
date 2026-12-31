@@ -34,7 +34,7 @@ local M = {}
 ---@field language? string
 ---@field filters? LensFilter[]
 ---@field columns? string[] Field names, plus "time" for the record's timestamp and "document" for all its fields
----@field widths? table<string, integer>
+---@field widths? table<string, integer> Max width per column
 ---@field range? string
 ---@field sort? "desc"|"asc"
 ---@field target? string Index, container or file
@@ -45,7 +45,7 @@ M.defaults = {
 	sources = {},
 	range = "15m",
 	page_size = 100,
-	-- Fields that tie the logs of one request together, first match wins.
+	-- First match wins.
 	correlation_fields = {
 		"trace.id",
 		"trace_id",

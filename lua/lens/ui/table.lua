@@ -10,7 +10,7 @@ local MIN_LAST = 10
 ---@field lines string[]
 ---@field cells { from: integer, to: integer }[][] Byte ranges
 
----@param columns { label: string, width?: integer }[]
+---@param columns { label: string, max?: integer }[]
 ---@param rows string[][]
 ---@param width integer
 ---@return LensTable
@@ -21,15 +21,13 @@ function M.render(columns, rows, width)
 	local used = 1 + 2 * (n - 1) + MIN_LAST
 	for i = 1, n - 1 do
 		local col = columns[i]
-		local w = col.width or util.width(col.label)
-		if not col.width then
-			for _, row in ipairs(rows) do
-				w = math.max(w, util.width(row[i]))
-			end
-			w = math.min(w, MAX_WIDTH)
+		local w = util.width(col.label)
+		for _, row in ipairs(rows) do
+			w = math.max(w, util.width(row[i]))
 		end
+		w = math.min(w, col.max or MAX_WIDTH)
 		widths[i] = w
-		mins[i] = col.width or math.min(util.width(col.label), w)
+		mins[i] = col.max and w or math.min(util.width(col.label), w)
 		used = used + w
 	end
 

@@ -38,9 +38,9 @@ describe("file", function()
 			type = "file",
 			path = log,
 			transform = {
-				function(fields)
-					fields.app = "shop"
-					return fields.level ~= "warn" and fields or nil
+				function(rec)
+					rec.fields.app = "shop"
+					return rec.fields.level ~= "warn" and rec or nil
 				end,
 			},
 		}
