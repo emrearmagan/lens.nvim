@@ -89,17 +89,26 @@ local function under_cursor()
 	return result.records[i], total and (n .. " of " .. ui.number(total)) or n
 end
 
----@param changes { query?: string, language?: string, range?: string, filters?: LensFilter[], sort?: "desc"|"asc" }
-local function search(changes)
-	local current = {
+---@return { query: string, language: string, range: string, filters: LensFilter[], sort: "desc"|"asc" }
+local function current()
+	return {
 		query = state.view.query or "",
 		language = M.language().name,
 		range = M.range(),
 		filters = state.view.filters or {},
 		sort = state.view.sort or "desc",
 	}
-	local wanted = vim.tbl_extend("force", current, changes)
-	if vim.deep_equal(wanted, current) then
+end
+
+---@param changes { query?: string, language?: string, range?: string, filters?: LensFilter[], sort?: "desc"|"asc" }
+local function search(changes)
+	local now = current()
+	local wanted = vim.tbl_extend("force", now, changes)
+	-- Following keeps the newest logs on top, so oldest first ends it.
+	if wanted.sort == "asc" then
+		state.following = false
+	end
+	if vim.deep_equal(wanted, now) then
 		return M.run()
 	end
 
@@ -127,22 +136,16 @@ end
 
 ---@param quiet? boolean
 function M.run(quiet)
-	local range, err = time.resolve(M.range())
+	local now = current()
+	local range, err = time.resolve(now.range)
 	if not range then
 		state.search_id = state.search_id + 1
 		state.page, state.result = 1, err
 		return require("lens.dashboard").render()
 	end
 
-	state.request = {
-		query = state.view.query or "",
-		language = M.language().name,
-		filters = state.view.filters or {},
-		range = range,
-		sort = state.view.sort or "desc",
-		size = config.options.page_size,
-		target = state.view.target,
-	}
+	state.request =
+		vim.tbl_extend("force", now, { range = range, size = config.options.page_size, target = state.view.target })
 	fetch(1, quiet)
 end
 
@@ -164,9 +167,22 @@ function M.toggle_follow()
 end
 
 function M.toggle_sort()
-	-- Following keeps the newest logs on top, so oldest first ends it.
-	state.following = false
-	search({ sort = (state.view.sort or "desc") == "desc" and "asc" or "desc" })
+	search({ sort = current().sort == "desc" and "asc" or "desc" })
+end
+
+function M.trace()
+	local rec = under_cursor()
+	if not rec then
+		return
+	end
+
+	for _, name in ipairs(config.options.correlation_fields) do
+		local value = rec.fields[name]
+		if value ~= nil then
+			return search({ query = "", filters = { { field = name, value = value } }, sort = "asc" })
+		end
+	end
+	statusline.notify("No trace or request id on this log")
 end
 
 function M.next_page()
@@ -281,7 +297,6 @@ function M.cycle_view(delta)
 end
 
 function M.pick_source()
-	local current = state.source
 	local width = 0
 	for _, source in ipairs(config.sources) do
 		width = math.max(width, ui.width(source.name))
@@ -290,11 +305,11 @@ function M.pick_source()
 	vim.ui.select(config.sources, {
 		prompt = "Source",
 		format_item = function(source)
-			local mark = source == current and icons.dot or " "
+			local mark = source == state.source and icons.dot or " "
 			return string.format("%s %s   %s", mark, ui.pad(source.name, width), source.type)
 		end,
 	}, function(source)
-		if source and source ~= current then
+		if source and source ~= state.source then
 			require("lens.dashboard").show(source, source.views[1])
 		end
 	end)
