@@ -290,7 +290,7 @@ function M.toggle_fields()
 		return fields.close()
 	end
 
-	require("lens.dashboard.statusline").attach(fields.open(state.win))
+	require("lens.dashboard.statusline").attach(fields.open(state.win, M.filter))
 	M.refresh_fields()
 end
 

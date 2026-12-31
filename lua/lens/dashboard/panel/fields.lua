@@ -1,8 +1,10 @@
+local bar = require("lens.ui.statusline")
 local config = require("lens.config")
 local help = require("lens.ui.help")
 local icons = require("lens.ui.icons")
 local record = require("lens.core.logs.record")
 local ui = require("lens.ui.util")
+local util = require("lens.core.util")
 local window = require("lens.ui.window")
 
 local M = {}
@@ -17,7 +19,7 @@ local MAX_LABEL = 16
 ---@field columns string[]
 ---@field filters LensFilter[]
 ---@field open table<string, boolean>
----@field rows table<integer, string>
+---@field rows table<integer, { field: string, value?: any }>
 local state = { records = {}, columns = {}, filters = {}, open = {}, rows = {} }
 
 ---@param filter LensFilter
@@ -67,13 +69,13 @@ end
 
 -- Filtered values first, since excluded ones are gone from the page.
 ---@param name string
----@return { label: string, count: integer, filter?: LensFilter }[]
+---@return { label: string, value: any, count: integer, filter?: LensFilter }[]
 local function values(name)
 	local list, seen = {}, {}
 	for _, f in ipairs(state.filters) do
 		if f.field == name and f.value ~= nil then
 			local label = record.tostring(f.value)
-			seen[label] = { label = label, count = 0, filter = f }
+			seen[label] = { label = label, value = f.value, count = 0, filter = f }
 			list[#list + 1] = seen[label]
 		end
 	end
@@ -81,7 +83,7 @@ local function values(name)
 		if seen[v.label] then
 			seen[v.label].count = v.count
 		else
-			list[#list + 1] = { label = v.label, count = v.count }
+			list[#list + 1] = { label = v.label, value = v.value, count = v.count }
 		end
 	end
 
@@ -92,6 +94,7 @@ end
 ---@param hls LensHighlight[]
 ---@param name string
 ---@param width integer
+---@return { value: any }[] drawn
 local function value_lines(lines, hls, name, width)
 	local list = values(name)
 	local label_width = 0
@@ -113,13 +116,15 @@ local function value_lines(lines, hls, name, width)
 			local share = string.format("%5s", percent .. "%")
 			line = "   " .. ui.pad(label, label_width) .. "  "
 			local room = width - ui.width(line) - #share - 1
-			local bar = ui.bar(percent, room)
-			hls[#hls + 1] = { line = n, col = #line, end_col = #line + #bar, group = "LensAccent" }
-			line = line .. ui.pad(bar, room) .. share
+			local filled = ui.bar(percent, room)
+			hls[#hls + 1] = { line = n, col = #line, end_col = #line + #filled, group = "LensAccent" }
+			line = line .. ui.pad(filled, room) .. share
 			hls[#hls + 1] = { line = n, col = #line - #share, end_col = #line, group = "LensMuted" }
 		end
 		lines[n + 1] = line
 	end
+
+	return list
 end
 
 local function draw()
@@ -138,7 +143,6 @@ local function draw()
 			lines[#lines + 1] = ""
 		end
 
-		local first = #lines + 1
 		local open = is_open(name)
 		local icon = open and icons.expanded or icons.collapsed
 		local prefix = " " .. icon .. " "
@@ -149,29 +153,38 @@ local function draw()
 			end
 		end
 		lines[#lines + 1] = prefix .. name
+		state.rows[#lines] = { field = name }
 		if open then
-			value_lines(lines, hls, name, width)
-		end
-
-		for line = first, #lines do
-			state.rows[line] = name
+			local field_line = #lines
+			for j, v in ipairs(value_lines(lines, hls, name, width)) do
+				state.rows[field_line + j] = { field = name, value = v.value }
+			end
 		end
 	end
 
 	ui.set(vim.api.nvim_win_get_buf(win), ns, lines, hls)
 end
 
+---@return { field: string, value?: any }|nil
+local function row_under_cursor()
+	local row = state.rows[vim.api.nvim_win_get_cursor(0)[1]]
+	if not row then
+		bar.notify("No field here", "warn")
+	end
+	return row
+end
+
 local function toggle()
-	local line = vim.api.nvim_win_get_cursor(0)[1]
-	local name = state.rows[line]
-	if not name then
+	local row = row_under_cursor()
+	if not row then
 		return
 	end
 
-	while state.rows[line - 1] == name do
+	local line = vim.api.nvim_win_get_cursor(0)[1]
+	while state.rows[line - 1] and state.rows[line - 1].field == row.field do
 		line = line - 1
 	end
-	state.open[name] = not is_open(name)
+	state.open[row.field] = not is_open(row.field)
 	draw()
 	vim.api.nvim_win_set_cursor(0, { line, 0 })
 end
@@ -182,8 +195,9 @@ function M.is_open()
 end
 
 ---@param parent integer
+---@param on_filter fun(filter: LensFilter)
 ---@return integer win
-function M.open(parent)
+function M.open(parent, on_filter)
 	local buf = window.buffer({ filetype = "lens-fields", wipe = true })
 	state.win = window.open(buf, { split = "left", win = parent, width = config.options.ui.sidebar.width }, {
 		number = false,
@@ -202,8 +216,19 @@ function M.open(parent)
 		fillchars = "eob: ",
 	})
 
+	-- On a field line the filter has no value, so it matches logs that have the field.
+	---@param negate boolean
+	local function filter(negate)
+		local row = row_under_cursor()
+		if row then
+			on_filter({ field = row.field, value = row.value, negate = negate or nil })
+		end
+	end
+
 	help.register(buf, "Fields", {
 		{ "ui.select", "Show the values", toggle },
+		{ "logs.include", "Filter for the field or value", util.partial(filter, false) },
+		{ "logs.exclude", "Filter out the field or value", util.partial(filter, true) },
 		{ "ui.help", "Show keys", help.show },
 		{ "ui.close", "Close", M.close },
 	})
