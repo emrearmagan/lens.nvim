@@ -222,6 +222,19 @@ local function send_mcp(source, path, body, on_done)
 		return function() end
 	end
 
+	if source.type == "opensearch" then
+		-- Its size argument wins over the query's.
+		local args = { index = target, query_dsl = body, size = body and body.size }
+		return mcp.call(source, "SearchIndexTool", args, function(err, result)
+			-- The response comes after a "Search results from ..." line.
+			local data = result and http.json(mcp.text(result):match("\n(.*)") or "")
+			if data and data.hits then
+				return on_done(nil, data)
+			end
+			on_done(err or "the OpenSearch MCP server sent no search response")
+		end)
+	end
+
 	return mcp.call(source, "search", function(schema)
 		-- The query goes in the object argument, servers call it queryBody or query_body.
 		local args = { index = target }
@@ -331,7 +344,9 @@ function M.search(source, req, on_done)
 		on_done(nil, {
 			records = transformers.run(records, source.transform, source),
 			total = (data.hits.total or {}).value,
-			next = #hits > req.size and hits[req.size].sort or nil,
+			-- MCP servers can cap the size and drop the extra hit, so a full page may have more.
+			next = (#hits > req.size or (source.transport == "mcp" and #hits == req.size)) and hits[req.size].sort
+				or nil,
 			warning = warning,
 		})
 	end)

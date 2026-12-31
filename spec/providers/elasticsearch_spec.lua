@@ -147,6 +147,29 @@ describe("elasticsearch", function()
 		mcp.call = real_call
 	end)
 
+	it("searches through the SearchIndexTool of the OpenSearch MCP server", function()
+		local mcp = require("lens.providers.mcp")
+		local real_call, args = mcp.call, nil
+		mcp.call = function(_, name, input, on_done)
+			assert.are.equal("SearchIndexTool", name)
+			args = input
+			vim.schedule(function()
+				local text = "Search results from logs-* (JSON format):\n" .. vim.json.encode(es_hits(10, 30))
+				on_done(nil, { content = { { type = "text", text = text } } })
+			end)
+			return function() end
+		end
+		local over_mcp = vim.tbl_extend("force", source, { type = "opensearch", transport = "mcp" })
+
+		local err, res = search("opensearch", over_mcp)
+		assert.is_nil(err)
+		assert.are.equal(10, #res.records)
+		assert.are.equal("logs-*", args.index)
+		assert.are.equal(11, args.size)
+		assert.are.same({ 1766999999990, 10 }, res.next)
+		mcp.call = real_call
+	end)
+
 	it("lists fields and targets", function()
 		serve(function(r)
 			if r.url:find("_field_caps", 1, true) then
