@@ -263,7 +263,7 @@ elasticsearch = {
 
 | Source | The server needs |
 | --- | --- |
-| elasticsearch | a `search` tool that takes `index` and the query DSL as an object, and returns the raw search response. Only search works this way, so there is no index picker and fields come from the logs on screen |
+| elasticsearch | a `search` tool that takes `index` and the query DSL as an object, and returns the raw search response. The index picker lists the indices and data streams that hold logs, and fields come from the logs on screen |
 | opensearch | the `GenericOpenSearchApiTool` of the [OpenSearch MCP server](https://github.com/opensearch-project/opensearch-mcp-server-py) |
 | victorialogs | the `query` and `field_names` tools, like the [VictoriaLogs MCP server](https://github.com/VictoriaMetrics/mcp-victorialogs) |
 

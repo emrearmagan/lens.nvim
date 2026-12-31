@@ -143,7 +143,21 @@ describe("elasticsearch", function()
 
 		answer = { content = { { type = "text", text = "Found 2 documents" } } }
 		assert.matches("has to return the Elasticsearch response", (search("elasticsearch", over_mcp)))
-		assert.matches("not available over MCP", (call(providers.get("elasticsearch").targets, over_mcp)))
+
+		local buckets = {
+			{ key = "logs-app", doc_count = 4 },
+			{ key = ".ds-logs-web-default-2026.12.31-000002", doc_count = 3 },
+			{ key = "partial-.ds-logs-web-default-2026.12.30-000001", doc_count = 2 },
+			{ key = ".kibana", doc_count = 1 },
+		}
+		local data = { hits = { hits = {} }, aggregations = { indices = { buckets = buckets } } }
+		answer = { content = { { type = "text", text = vim.json.encode(data) } } }
+		local _, targets = call(providers.get("elasticsearch").targets, over_mcp)
+		assert.are.equal("*", args.index)
+		assert.are.same({
+			{ name = "logs-app", description = "index" },
+			{ name = "logs-web-default", description = "data stream" },
+		}, targets)
 		mcp.call = real_call
 	end)
 

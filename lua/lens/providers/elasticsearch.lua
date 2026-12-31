@@ -299,6 +299,38 @@ local function send(source, method, path, body, on_done)
 	end)
 end
 
+-- The MCP search tool can't list indices, so this asks which ones hold docs.
+---@param source LensElasticsearchSource
+---@param on_done fun(err: string|nil, targets: { name: string, description?: string }[]|nil)
+---@return fun() cancel
+local function targets_by_search(source, on_done)
+	local body = { size = 0, aggs = { indices = { terms = { field = "_index", size = 500 } } } }
+	return send(source, "POST", "/*/_search", body, function(err, data)
+		if not data then
+			return on_done(err)
+		end
+
+		local buckets = vim.tbl_get(data, "aggregations", "indices", "buckets")
+		if not buckets then
+			return on_done("the MCP search tool sent no aggregations")
+		end
+
+		local out = {}
+		local seen = {}
+		for _, bucket in ipairs(buckets) do
+			-- Backing indices end in the stream name, also behind a lifecycle prefix like partial-.
+			local stream = bucket.key:match("%.ds%-(.-)%-%d%d%d%d%.%d%d%.%d%d%-%d+$")
+			local name = stream or bucket.key
+			if not seen[name] and not name:match("^%.") then
+				seen[name] = true
+				out[#out + 1] = { name = name, description = stream and "data stream" or "index" }
+			end
+		end
+
+		on_done(nil, out)
+	end)
+end
+
 ---@param source LensElasticsearchSource
 ---@param hit { _id: string, _index: string, _source?: table<string, any> }
 ---@return LensRecord
@@ -376,6 +408,10 @@ end
 ---@param on_done fun(err: string|nil, targets: { name: string, description?: string }[]|nil)
 ---@return fun()|nil cancel
 function M.targets(source, on_done)
+	if source.transport == "mcp" and source.type ~= "opensearch" then
+		return targets_by_search(source, on_done)
+	end
+
 	return send(source, "GET", "/_resolve/index/*", nil, function(err, data)
 		if not data then
 			return on_done(err)
