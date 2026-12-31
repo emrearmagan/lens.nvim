@@ -435,15 +435,18 @@ function M.toggle_fields()
 end
 
 function M.refresh_inspector()
-	local rec, position = under_cursor()
-	if inspector.is_open() and rec then
-		inspector.show(rec, position)
+	if inspector.is_open() then
+		inspector.show(under_cursor())
 	end
 end
 
 function M.toggle_inspector()
 	if inspector.is_open() then
 		return inspector.close()
+	end
+
+	if state.result and not under_cursor() then
+		return
 	end
 
 	require("lens.dashboard.statusline").attach(inspector.open(state.win, M.filter))

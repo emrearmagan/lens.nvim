@@ -86,12 +86,15 @@ local function json(rec)
 end
 
 local function draw()
-	if not state.rec or not M.is_open() then
+	if not M.is_open() then
 		return
 	end
 
 	local win = state.win --[[@as integer]]
-	local out = state.json and json(state.rec) or fields(state.rec)
+	local out = { lines = {}, hls = {}, breakindent = "", rows = {} }
+	if state.rec then
+		out = state.json and json(state.rec) or fields(state.rec)
+	end
 	ui.set(vim.api.nvim_win_get_buf(win), ns, out.lines, out.hls)
 	vim.wo[win].breakindentopt = out.breakindent
 	state.rows = out.rows
@@ -141,7 +144,6 @@ end
 ---@param on_filter fun(filter: LensFilter)
 ---@return integer win
 function M.open(parent, on_filter)
-	state.rec = nil
 	local buf = window.buffer({ filetype = "lens-record", wipe = true })
 	local width = math.floor(vim.api.nvim_win_get_width(parent) * config.options.ui.inspector.width)
 	state.win = window.open(buf, { split = "right", win = parent, width = width }, {
@@ -196,7 +198,7 @@ function M.close()
 	state.win = nil
 end
 
----@param rec LensRecord
+---@param rec LensRecord|nil
 ---@param position string
 function M.show(rec, position)
 	state.rec, state.position = rec, position
