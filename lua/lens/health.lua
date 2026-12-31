@@ -58,8 +58,8 @@ local function check_source(kind, name, source, owners)
 	end
 
 	local oauth = source.oauth or {}
-	if source.auth_method == "oauth" and not (oauth.issuer and oauth.client_id) then
-		problems[#problems + 1] = "auth_method oauth needs oauth.issuer and oauth.client_id"
+	if source.auth_method == "oauth" and not oauth.client_id then
+		problems[#problems + 1] = "auth_method oauth needs oauth.client_id"
 	end
 
 	local transform = source.transform and transform_problem(source.transform)

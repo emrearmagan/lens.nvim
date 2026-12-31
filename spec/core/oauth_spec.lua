@@ -28,13 +28,13 @@ before_each(function()
 	vim.fn.delete(vim.fn.stdpath("data") .. "/lens/oauth", "rf")
 	sent = {}
 	routes = {}
-	-- Each url answers its bodies in order, a body with `error` is a 400.
+	-- Each url answers its bodies in order. A body with `error` is a 400, `status` and `headers` set them.
 	http.request = function(opts, on_done)
 		sent[#sent + 1] = opts
 		local body = table.remove(routes[opts.url] or {}, 1)
 		vim.schedule(function()
-			local status = not body and 404 or body.error and 400 or 200
-			on_done(nil, { status = status, body = vim.json.encode(body or {}) })
+			local status = not body and 404 or body.status or body.error and 400 or 200
+			on_done(nil, { status = status, headers = body and body.headers or {}, body = vim.json.encode(body or {}) })
 		end)
 		return function() end
 	end
@@ -92,6 +92,7 @@ local function expired_token(url)
 		refresh_token = "rt-1",
 		expires_at = os.time() - 1,
 		token_url = url,
+		url = "https://kibana.test",
 		issuer = ISSUER,
 		client_id = "lens",
 	})
@@ -144,12 +145,38 @@ describe("oauth", function()
 		end)))
 		assert.are.equal("ABCD", code)
 		assert.are.equal("https://auth.test/activate", opened)
-		assert.are.same({ client_id = "lens", scope = "openid" }, sent[3].form)
-		assert.are.equal(5, #sent)
-		assert.are.equal("dc", sent[5].form.device_code)
+		assert.are.same({ client_id = "lens", scope = "openid" }, sent[4].form)
+		assert.are.equal(6, #sent)
+		assert.are.equal("dc", sent[6].form.device_code)
 
 		local _, token = wait(oauth.token, device_source)
 		assert.are.equal("at-1", token)
+	end)
+
+	it("finds the auth server through the source and asks for a token for it", function()
+		local api = vim.tbl_extend("force", source, { url = "https://logs.test/api", oauth = { client_id = "lens" } })
+		local meta_url = "https://logs.test/.well-known/oauth-protected-resource/api"
+		local challenge = 'Bearer error="invalid_token", resource_metadata="' .. meta_url .. '", scope="logs"'
+		routes["https://logs.test/api"] = { { status = 401, headers = { ["www-authenticate"] = { challenge } } } }
+		routes[meta_url] = { { resource = "https://logs.test/api", authorization_servers = { ISSUER } } }
+		routes[DISCOVERY] = { vim.tbl_extend("force", META, { code_challenge_methods_supported = { "S256" } }) }
+		routes["https://auth.test/token"] = { { access_token = "at-1", expires_in = 300 } }
+		local auth = browser("&code=c-1")
+
+		assert.is_nil((wait(oauth.login, api, function() end)))
+		assert.are.equal("https://logs.test/api", auth.resource)
+		assert.are.equal("logs", auth.scope)
+		assert.are.equal("https://logs.test/api", sent[#sent].form.resource)
+		local _, token = wait(oauth.token, api)
+		assert.are.equal("at-1", token)
+	end)
+
+	it("refuses resource metadata for another resource", function()
+		local api = vim.tbl_extend("force", source, { url = "https://logs.test/api", oauth = { client_id = "lens" } })
+		routes["https://logs.test/.well-known/oauth-protected-resource/api"] = {
+			{ resource = "https://evil.test/api", authorization_servers = { ISSUER } },
+		}
+		assert.matches("is for https://evil%.test/api", (wait(oauth.login, api, function() end)))
 	end)
 
 	it("refuses metadata for another issuer", function()
