@@ -9,6 +9,7 @@
 --   end)
 
 local http = require("lens.core.http")
+local oauth = require("lens.core.oauth")
 
 ---A string, or a function that returns one. The function runs once, and again after a 401 or 403.
 ---@alias LensSecret string|fun(): string
@@ -77,10 +78,10 @@ end
 
 ---@param source LensHttpSource
 ---@param path string
----@param opts { method?: string, query?: table<string, any>, headers?: table<string, string>, json?: any, form?: table<string, any> } Its headers win over the source headers
+---@param opts { method?: string, query?: table<string, any>, headers?: table<string, string>, json?: any, form?: table<string, any> }
 ---@param on_done fun(err: string|nil, res: { status: integer, body: string }|nil)
 ---@return fun() cancel
-function M.fetch(source, path, opts, on_done)
+local function send(source, path, opts, on_done)
 	local headers, err = nil, "the source needs `url`"
 	if source.url then
 		headers, err = auth_headers(source)
@@ -105,6 +106,38 @@ function M.fetch(source, path, opts, on_done)
 			on_done(herr, res)
 		end
 	)
+end
+
+---@param source LensHttpSource
+---@param path string
+---@param opts { method?: string, query?: table<string, any>, headers?: table<string, string>, json?: any, form?: table<string, any> } Its headers win over the source headers
+---@param on_done fun(err: string|nil, res: { status: integer, body: string }|nil)
+---@return fun() cancel
+function M.fetch(source, path, opts, on_done)
+	if source.auth_method ~= "oauth" then
+		return send(source, path, opts, on_done)
+	end
+
+	local cancel, cancelled = function() end, false
+	oauth.token(source, function(err, token)
+		if cancelled then
+			return
+		elseif not token then
+			return on_done(err)
+		end
+
+		local bearer = vim.tbl_extend("force", source, { auth_method = "bearer", token = token })
+		cancel = send(bearer, path, opts, function(serr, res)
+			if res and res.status == 401 then
+				oauth.expire(source)
+			end
+			on_done(serr, res)
+		end)
+	end)
+	return function()
+		cancelled = true
+		cancel()
+	end
 end
 
 return M

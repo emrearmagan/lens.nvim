@@ -269,6 +269,21 @@ replaced:
     return vim.trim(vim.fn.system({ "gcloud", "auth", "print-access-token" }))
   end,
 <
+`auth_method = "oauth"` signs in once in the browser with `:Lens auth`. The
+token is kept and refreshed:
+>lua
+  prod = {
+    url = "https://kibana.example.com",
+    auth_method = "oauth",
+    oauth = {
+      issuer = "https://auth.example.com", -- your OAuth or OpenID Connect server
+      client_id = "lens", -- a public client there
+      callback_port = 8787, -- optional, for a fixed redirect uri http://127.0.0.1:8787/callback
+      scopes = { "openid", "offline_access" }, -- optional
+    },
+  },
+<
+The source has to accept bearer tokens from that issuer.
 ==============================================================================
 5. QUERIES                                                      *lens-queries*
 
@@ -479,8 +494,9 @@ Rules apply to every column except `time`.
 :Lens                                                                  *:Lens*
 :Lens                 Open the source you used last, or the first by name.
 :Lens open {source}   Open a source on its first view.
-:Lens clear           Delete the query history, the last used source and the
-                      log.
+:Lens auth {source}   Sign in to an OAuth source in the browser.
+:Lens clear           Delete the query history, the last used source, sign-ins
+                      and the log.
 :Lens logs            Open the log in a new tab.
 :Lens close           Close Lens.
 
