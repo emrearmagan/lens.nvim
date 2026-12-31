@@ -37,7 +37,7 @@ local transformers = require("lens.transformers")
 ---@field index? string Index pattern, default "*"
 ---@field time_field? string Default "@timestamp"
 ---@field space? string Kibana only
----@field transport? LensTransport Search through the `search` tool of the MCP server at `url`
+---@field transport? LensTransport Go through the MCP server at `url`, its `search` tool or GenericOpenSearchApiTool for OpenSearch
 
 ---@alias LensEsQuery table<string, any> A piece of query DSL
 
@@ -209,30 +209,30 @@ local function error_message(res, data)
 end
 
 ---@param source LensElasticsearchSource
+---@param method string
 ---@param path string
 ---@param body LensEsQuery|nil
 ---@param on_done fun(err: string|nil, data: table<string, any>|nil)
 ---@return fun() cancel
-local function send_mcp(source, path, body, on_done)
+local function send_mcp(source, method, path, body, on_done)
+	if source.type == "opensearch" then
+		local args = { method = method, path = path, body = body }
+		return mcp.call(source, "GenericOpenSearchApiTool", args, function(err, result)
+			if not result then
+				return on_done(err)
+			end
+			-- The response comes after an "OpenSearch API Response (...):" line.
+			local data, jerr = http.json(mcp.text(result):match("\n(.*)") or "")
+			on_done(jerr, data)
+		end)
+	end
+
 	local target = path:match("^/([^/]+)/_search")
 	if not target then
 		vim.schedule(function()
 			on_done("not available over MCP")
 		end)
 		return function() end
-	end
-
-	if source.type == "opensearch" then
-		-- Its size argument wins over the query's.
-		local args = { index = target, query_dsl = body, size = body and body.size }
-		return mcp.call(source, "SearchIndexTool", args, function(err, result)
-			-- The response comes after a "Search results from ..." line.
-			local data = result and http.json(mcp.text(result):match("\n(.*)") or "")
-			if data and data.hits then
-				return on_done(nil, data)
-			end
-			on_done(err or "the OpenSearch MCP server sent no search response")
-		end)
 	end
 
 	return mcp.call(source, "search", function(schema)
@@ -271,7 +271,7 @@ end
 ---@return fun() cancel
 local function send(source, method, path, body, on_done)
 	if source.transport == "mcp" then
-		return send_mcp(source, path, body, on_done)
+		return send_mcp(source, method, path, body, on_done)
 	end
 
 	local opts = { method = method, json = body }
@@ -344,9 +344,7 @@ function M.search(source, req, on_done)
 		on_done(nil, {
 			records = transformers.run(records, source.transform, source),
 			total = (data.hits.total or {}).value,
-			-- MCP servers can cap the size and drop the extra hit, so a full page may have more.
-			next = (#hits > req.size or (source.transport == "mcp" and #hits == req.size)) and hits[req.size].sort
-				or nil,
+			next = #hits > req.size and hits[req.size].sort or nil,
 			warning = warning,
 		})
 	end)
