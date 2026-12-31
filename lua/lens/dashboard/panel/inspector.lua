@@ -131,7 +131,7 @@ local function copy_log()
 		return
 	end
 
-	ui.yank(table.concat(ui.json(type(rec.raw) == "table" and rec.raw or rec.fields), "\n"))
+	ui.yank_record(rec)
 	bar.notify("Copied the log", "success")
 end
 

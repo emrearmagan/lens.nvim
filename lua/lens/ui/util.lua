@@ -124,6 +124,11 @@ function M.yank(text)
 	pcall(vim.fn.setreg, "+", text)
 end
 
+---@param rec LensRecord
+function M.yank_record(rec)
+	M.yank(table.concat(M.json(type(rec.raw) == "table" and rec.raw or rec.fields), "\n"))
+end
+
 ---@param value any
 ---@return string[] lines
 ---@return table<integer, string> paths

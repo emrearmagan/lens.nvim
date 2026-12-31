@@ -453,4 +453,14 @@ function M.toggle_inspector()
 	M.refresh_inspector()
 end
 
+function M.copy_log()
+	local rec = under_cursor()
+	if not rec then
+		return
+	end
+
+	ui.yank_record(rec)
+	statusline.notify("Copied the log", "success")
+end
+
 return M
