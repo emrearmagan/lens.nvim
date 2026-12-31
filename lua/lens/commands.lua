@@ -48,7 +48,10 @@ register({
 			return statusline.notify("Not an OAuth source: " .. tostring(args[1]), "error")
 		end
 		statusline.notify("Signing in to " .. source.name .. " in your browser")
-		require("lens.core.oauth").login(source, function(err)
+		require("lens.core.oauth").login(source, function(code)
+			pcall(vim.fn.setreg, "+", code)
+			statusline.notify("Enter code " .. code .. " in your browser, it's copied")
+		end, function(err)
 			statusline.notify(err or ("Signed in to " .. source.name), err and "error" or nil)
 		end)
 	end,

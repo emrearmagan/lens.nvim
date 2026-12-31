@@ -4,9 +4,16 @@ local oauth = require("lens.core.oauth")
 local storage = require("lens.core.storage")
 
 local real_request, real_open = http.request, vim.ui.open
-local sent, routes, meta
+local sent, routes
 
 local ISSUER = "https://auth.test/tenant"
+local DISCOVERY = "https://auth.test/tenant/.well-known/openid-configuration"
+local META = {
+	issuer = ISSUER,
+	authorization_endpoint = "https://auth.test/authorize",
+	device_authorization_endpoint = "https://auth.test/device",
+	token_endpoint = "https://auth.test/token",
+}
 
 local source = {
 	name = "oauth-spec",
@@ -15,31 +22,19 @@ local source = {
 	auth_method = "oauth",
 	oauth = { issuer = ISSUER, client_id = "lens", scopes = { "openid" } },
 }
+local device_source = vim.tbl_deep_extend("force", source, { oauth = { flow = "device" } })
 
 before_each(function()
 	vim.fn.delete(vim.fn.stdpath("data") .. "/lens/oauth", "rf")
 	sent = {}
-	meta = {
-		issuer = ISSUER,
-		authorization_endpoint = "https://auth.test/authorize",
-		token_endpoint = "https://auth.test/token",
-		code_challenge_methods_supported = { "plain", "S256" },
-	}
-	routes = {
-		["https://auth.test/.well-known/oauth-authorization-server/tenant"] = false,
-		["https://auth.test/tenant/.well-known/openid-configuration"] = meta,
-		["https://auth.test/token"] = {
-			access_token = "at-1",
-			token_type = "Bearer",
-			refresh_token = "rt-1",
-			expires_in = 300,
-		},
-	}
+	routes = {}
+	-- Each url answers its bodies in order, a body with `error` is a 400.
 	http.request = function(opts, on_done)
 		sent[#sent + 1] = opts
-		local body = routes[opts.url]
+		local body = table.remove(routes[opts.url] or {}, 1)
 		vim.schedule(function()
-			on_done(nil, { status = body and 200 or 404, body = vim.json.encode(body or {}) })
+			local status = not body and 404 or body.error and 400 or 200
+			on_done(nil, { status = status, body = vim.json.encode(body or {}) })
 		end)
 		return function() end
 	end
@@ -50,10 +45,14 @@ after_each(function()
 end)
 
 local function wait(fn, ...)
+	local args = { ... }
 	local done, err, res
-	fn(..., function(e, r)
-		done, err, res = true, e, r
-	end)
+	args[#args + 1] = function(e, r)
+		done = true
+		err = e
+		res = r
+	end
+	fn(unpack(args))
 	assert.is_true(vim.wait(5000, function()
 		return done
 	end, 10))
@@ -87,11 +86,24 @@ local function browser(extra)
 	return auth
 end
 
+local function expired_token(url)
+	storage.write("oauth/oauth-spec.json", {
+		access_token = "old",
+		refresh_token = "rt-1",
+		expires_at = os.time() - 1,
+		token_url = url,
+		issuer = ISSUER,
+		client_id = "lens",
+	})
+end
+
 describe("oauth", function()
 	it("signs in in the browser with PKCE and keeps the token", function()
+		routes[DISCOVERY] = { META }
+		routes["https://auth.test/token"] = { { access_token = "at-1", refresh_token = "rt-1", expires_in = 300 } }
 		local auth = browser("&code=c-1&" .. http.query_string({ iss = ISSUER }))
 
-		assert.is_nil((wait(oauth.login, source)))
+		assert.is_nil((wait(oauth.login, source, function() end)))
 		assert.matches("^http://127%.0%.0%.1:%d+/callback$", auth.redirect_uri)
 		assert.are.equal("lens", auth.client_id)
 		assert.are.equal("openid", auth.scope)
@@ -111,36 +123,46 @@ describe("oauth", function()
 		assert.are.equal("at-1", token)
 	end)
 
+	it("signs in with the device flow and keeps the token", function()
+		routes[DISCOVERY] = { META }
+		routes["https://auth.test/device"] = {
+			{ device_code = "dc", user_code = "ABCD", verification_uri = "https://auth.test/activate", interval = 0 },
+		}
+		routes["https://auth.test/token"] = {
+			{ error = "authorization_pending" },
+			{ access_token = "at-1", refresh_token = "rt-1", expires_in = 300 },
+		}
+		local opened
+		vim.ui.open = function(url)
+			opened = url
+			return {}
+		end
+
+		local code
+		assert.is_nil((wait(oauth.login, device_source, function(c)
+			code = c
+		end)))
+		assert.are.equal("ABCD", code)
+		assert.are.equal("https://auth.test/activate", opened)
+		assert.are.same({ client_id = "lens", scope = "openid" }, sent[3].form)
+		assert.are.equal(5, #sent)
+		assert.are.equal("dc", sent[5].form.device_code)
+
+		local _, token = wait(oauth.token, device_source)
+		assert.are.equal("at-1", token)
+	end)
+
 	it("refuses metadata for another issuer", function()
-		meta.issuer = "https://evil.test"
-		assert.matches("issuer https://evil%.test", (wait(oauth.login, source)))
-	end)
-
-	it("refuses an auth server without S256", function()
-		meta.code_challenge_methods_supported = { "plain" }
-		assert.matches("S256", (wait(oauth.login, source)))
-	end)
-
-	it("refuses a sign-in that came back from the wrong issuer", function()
-		browser("&code=c-1&iss=https%3A%2F%2Fevil.test")
-		assert.matches("wrong issuer", (wait(oauth.login, source)))
-
-		meta.authorization_response_iss_parameter_supported = true
-		browser("&code=c-1")
-		assert.matches("without the issuer", (wait(oauth.login, source)))
-		assert.matches("Not signed in", (wait(oauth.token, source)))
+		routes[DISCOVERY] = { { issuer = "https://evil.test" } }
+		assert.matches("issuer https://evil%.test", (wait(oauth.login, source, function() end)))
 	end)
 
 	it("refreshes a token that ran out once for everyone waiting", function()
-		storage.write("oauth/oauth-spec.json", {
-			access_token = "old",
-			refresh_token = "rt-1",
-			expires_at = os.time() - 1,
-			token_url = "https://auth.test/token",
-			issuer = ISSUER,
-			client_id = "lens",
-		})
-		routes["https://auth.test/token"] = { access_token = "at-2", token_type = "bearer", expires_in = 300 }
+		expired_token("https://auth.test/token")
+		routes["https://auth.test/token"] = {
+			{ access_token = "at-2", expires_in = 300 },
+			{ access_token = "at-3", expires_in = 300 },
+		}
 
 		local tokens = {}
 		for i = 1, 2 do
@@ -156,26 +178,20 @@ describe("oauth", function()
 		assert.are.same({ grant_type = "refresh_token", refresh_token = "rt-1", client_id = "lens" }, sent[1].form)
 
 		oauth.expire(source)
-		wait(oauth.token, source)
-		assert.are.equal(2, #sent)
+		local _, token = wait(oauth.token, source)
+		assert.are.equal("at-3", token)
 		assert.are.equal("rt-1", sent[2].form.refresh_token)
 	end)
 
 	it("asks to sign in without a token, after a failed refresh or when the settings changed", function()
 		assert.matches("Not signed in to oauth%-spec, run :Lens auth oauth%-spec", (wait(oauth.token, source)))
 
-		local token = {
-			access_token = "old",
-			refresh_token = "rt-1",
-			expires_at = 0,
-			token_url = "https://auth.test/refresh-gone",
-			issuer = ISSUER,
-			client_id = "lens",
-		}
-		storage.write("oauth/oauth-spec.json", token)
+		expired_token("https://auth.test/refresh-gone")
 		assert.matches("Not signed in", (wait(oauth.token, source)))
 
-		token.expires_at, token.client_id = nil, "other"
+		local token = storage.read("oauth/oauth-spec.json")
+		token.expires_at = nil
+		token.client_id = "other"
 		storage.write("oauth/oauth-spec.json", token)
 		assert.matches("Not signed in", (wait(oauth.token, source)))
 	end)

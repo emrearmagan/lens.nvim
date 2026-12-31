@@ -229,7 +229,8 @@ prod = {
   oauth = {
     issuer = "https://auth.example.com", -- your OAuth or OpenID Connect server
     client_id = "lens", -- a public client there
-    callback_port = 8787, -- optional, for a fixed redirect uri http://127.0.0.1:8787/callback
+    flow = "browser", -- or "device" to sign in with a code
+    callback_port = 8080, -- optional, for a fixed redirect uri http://127.0.0.1:8080/callback
     scopes = { "openid", "offline_access" }, -- optional
   },
 },
