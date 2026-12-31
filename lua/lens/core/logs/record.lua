@@ -6,9 +6,14 @@
 --   record.fields(records, known)   every field and how many records have it
 --   record.top(records, field)      values of a field, most common first
 --   record.columns(records)         guess good columns from the fields
+--   record.value(rec, name)         a field, falling back to the log's own level or message field
 --   record.sort(records, order)     sorts by time, "asc" or "desc"
 
 local M = {}
+
+-- The level and message fields columns look for, in this order.
+local LEVELS = { "log.level", "level", "severity", "lvl" }
+local MESSAGES = { "message", "msg", "_msg", "log", "line" }
 
 -- Ways people spell a level, and the level they mean.
 M.LEVEL_WORDS = {
@@ -157,9 +162,25 @@ function M.columns(records)
 		end
 	end
 
-	local level = first({ "log.level", "level", "severity", "lvl" })
-	local message = first({ "message", "msg", "_msg", "log", "line" }) or "document"
+	local level = first(LEVELS)
+	local message = first(MESSAGES) or "document"
 	return level and { "time", level, message } or { "time", message }
+end
+
+---@param rec LensRecord
+---@param name string
+---@return any
+function M.value(rec, name)
+	local value = rec.fields[name]
+	if value ~= nil then
+		return value
+	end
+	local names = vim.tbl_contains(LEVELS, name) and LEVELS or vim.tbl_contains(MESSAGES, name) and MESSAGES or {}
+	for _, other in ipairs(names) do
+		if rec.fields[other] ~= nil then
+			return rec.fields[other]
+		end
+	end
 end
 
 ---Sorts by time. Records without a time stick to the one before them, and equal times
