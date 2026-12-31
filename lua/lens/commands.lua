@@ -41,6 +41,14 @@ register({
 })
 
 register({
+	name = "clear",
+	run = function()
+		require("lens.core.storage").clear()
+		statusline.notify("Cleared the query history and the last used source")
+	end,
+})
+
+register({
 	name = "close",
 	run = function()
 		require("lens").close()

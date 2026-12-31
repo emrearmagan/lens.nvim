@@ -18,6 +18,10 @@ function M.read(name)
 	return ok and value or nil
 end
 
+function M.clear()
+	vim.fn.delete(vim.fs.joinpath(vim.fn.stdpath("data"), "lens"), "rf")
+end
+
 ---Writes next to the file and renames, so a crash never leaves half a file.
 ---@param name string
 ---@param value any
@@ -26,8 +30,14 @@ function M.write(name, value)
 	vim.fn.mkdir(vim.fs.dirname(file), "p")
 
 	local tmp = file .. ".tmp"
-	if vim.fn.writefile({ vim.json.encode(value) }, tmp) == 0 then
-		vim.uv.fs_rename(tmp, file)
+	-- Only you can read it, queries can hold private values.
+	local fd = vim.uv.fs_open(tmp, "w", tonumber("600", 8))
+	if fd then
+		local written = vim.uv.fs_write(fd, vim.json.encode(value))
+		vim.uv.fs_close(fd)
+		if written then
+			vim.uv.fs_rename(tmp, file)
+		end
 	end
 end
 
