@@ -62,7 +62,8 @@ M.defaults = {
 		time_format = "%Y-%m-%d %H:%M:%S.%L",
 		---@type LensHighlightRule[]
 		highlights = {},
-		sidebar = { open = false, width = 36 },
+		fields = { open = false, width = 0.2 },
+		inspector = { open = false, width = 0.4 },
 	},
 	---@type LensKeymapsConfig
 	keymaps = {

@@ -204,7 +204,8 @@ end
 ---@return integer win
 function M.open(parent, on_filter)
 	local buf = window.buffer({ filetype = "lens-fields", wipe = true })
-	state.win = window.open(buf, { split = "left", win = parent, width = config.options.ui.sidebar.width }, {
+	local width = math.floor(vim.api.nvim_win_get_width(parent) * config.options.ui.fields.width)
+	state.win = window.open(buf, { split = "left", win = parent, width = width }, {
 		number = false,
 		relativenumber = false,
 		signcolumn = "no",

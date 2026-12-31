@@ -127,7 +127,11 @@ local function copy()
 end
 
 local function copy_log()
-	local rec = state.rec --[[@as LensRecord]]
+	local rec = state.rec
+	if not rec then
+		return
+	end
+
 	ui.yank(table.concat(ui.json(type(rec.raw) == "table" and rec.raw or rec.fields), "\n"))
 	bar.notify("Copied the log", "success")
 end
@@ -141,8 +145,9 @@ end
 ---@param on_filter fun(filter: LensFilter)
 ---@return integer win
 function M.open(parent, on_filter)
+	state.rec = nil
 	local buf = window.buffer({ filetype = "lens-record", wipe = true })
-	local width = math.floor(vim.api.nvim_win_get_width(parent) * 0.4)
+	local width = math.floor(vim.api.nvim_win_get_width(parent) * config.options.ui.inspector.width)
 	state.win = window.open(buf, { split = "right", win = parent, width = width }, {
 		number = false,
 		relativenumber = false,

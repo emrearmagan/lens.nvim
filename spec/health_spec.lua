@@ -60,6 +60,11 @@ describe("health", function()
 		assert.is_true(vim.tbl_contains(warnings, "warn: keymaps: F is bound to logs.follow and logs.sort"))
 	end)
 
+	it("reports panel widths that are not a share of the window", function()
+		local errors = check({ ui = { fields = { width = 36 } } }, "error")
+		assert.are.same({ "error: ui.fields.width is a share of the window, between 0 and 1" }, errors)
+	end)
+
 	it("passes a good config", function()
 		assert.are.same({}, check({ sources = { victorialogs = { home = { url = "http://vl:9428" } } } }, "error"))
 		assert.is_true(vim.tbl_contains(reports, "ok: victorialogs.home"))

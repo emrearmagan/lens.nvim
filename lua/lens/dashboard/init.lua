@@ -107,14 +107,20 @@ function M.open(name)
 
 	if is_open() then
 		vim.api.nvim_set_current_win(state.win)
-		if not name then
-			return
+		if name then
+			M.show(source, source.views[1])
 		end
-	else
-		open_tab()
+		return
 	end
 
+	open_tab()
 	M.show(source, source.views[1])
+	if config.options.ui.fields.open then
+		controller.toggle_fields()
+	end
+	if config.options.ui.inspector.open then
+		controller.toggle_inspector()
+	end
 end
 
 function M.close()

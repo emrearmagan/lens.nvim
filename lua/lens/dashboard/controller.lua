@@ -34,6 +34,13 @@ local function follow(id)
 	end, FOLLOW_MS)
 end
 
+-- Pickers have no colors, so excluded filters need the word.
+---@param filter LensFilter
+---@return string
+local function filter_text(filter)
+	return (filter.negate and "NOT " or "") .. results.filter_label(filter)
+end
+
 ---@param page integer
 ---@param quiet? boolean
 local function fetch(page, quiet)
@@ -242,10 +249,12 @@ function M.pick_history()
 
 	local labels, width, digits = {}, 0, 0
 	for _, entry in ipairs(entries) do
-		local count = #(entry.filters or {})
+		local filters = entry.filters or {}
 		local label = entry.query
-		if count > 0 then
-			label = vim.trim(label .. "   " .. count .. (count == 1 and " filter" or " filters"))
+		if label == "" and #filters == 1 then
+			label = filter_text(filters[1])
+		elseif #filters > 0 then
+			label = vim.trim(label .. "   " .. #filters .. (#filters == 1 and " filter" or " filters"))
 		end
 		labels[entry] = label
 		width = math.max(width, ui.width(labels[entry]))
@@ -341,8 +350,7 @@ function M.pick_filter()
 
 	local items = { "Clear all" }
 	for _, f in ipairs(filters) do
-		-- Pickers have no colors, so excluded filters need the word.
-		items[#items + 1] = (f.negate and "NOT " or "") .. results.filter_label(f)
+		items[#items + 1] = filter_text(f)
 	end
 
 	vim.ui.select(items, { prompt = "Remove filter" }, function(_, i)
@@ -385,12 +393,8 @@ function M.toggle_inspector()
 		return inspector.close()
 	end
 
-	local rec, position = under_cursor()
-	if rec then
-		local win = inspector.open(state.win, M.filter)
-		require("lens.dashboard.statusline").attach(win)
-		inspector.show(rec, position)
-	end
+	require("lens.dashboard.statusline").attach(inspector.open(state.win, M.filter))
+	M.refresh_inspector()
 end
 
 return M

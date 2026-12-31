@@ -131,6 +131,16 @@ function M.check()
 	for _, conflict in ipairs(conflicts) do
 		vim.health.warn(conflict)
 	end
+
+	vim.health.start("Panels")
+	for _, name in ipairs({ "fields", "inspector" }) do
+		local width = config.options.ui[name].width
+		if type(width) == "number" and width > 0 and width < 1 then
+			vim.health.ok(string.format("ui.%s.width %s", name, width))
+		else
+			vim.health.error(string.format("ui.%s.width is a share of the window, between 0 and 1", name))
+		end
+	end
 end
 
 return M
