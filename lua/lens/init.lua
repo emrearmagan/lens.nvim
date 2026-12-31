@@ -3,14 +3,6 @@ local M = {}
 ---@param opts? LensConfig
 function M.setup(opts)
 	require("lens.config").setup(opts)
-
-	local highlights = require("lens.ui.highlights")
-	highlights.setup()
-	vim.api.nvim_create_autocmd("ColorScheme", {
-		group = vim.api.nvim_create_augroup("LensHighlights", { clear = true }),
-		callback = highlights.setup,
-	})
-
 	require("lens.commands").setup()
 end
 

@@ -165,7 +165,7 @@ local function logs(lines, hls, records, view, language, width)
 	local first = #lines + 1
 	local rules = {}
 	for i, name in ipairs(names) do
-		rules[i] = highlight.rules(view.query, language.name, name)
+		rules[i] = highlight.rules(view.query, language.name, name, config.options.ui.highlights)
 	end
 	for r, line in ipairs(grid.lines) do
 		local n = #lines

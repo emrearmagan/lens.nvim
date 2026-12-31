@@ -449,7 +449,7 @@ range.
 HIGHLIGHTS                                                   *lens-highlights*
 
 The colors come from your colorscheme, so they fit light and dark themes.
-Override any group after `setup()`:
+Override any group in your config:
 >lua
   vim.api.nvim_set_hl(0, "LensMuted", { link = "Comment" })
   vim.api.nvim_set_hl(0, "LensError", { fg = "#f7768e" })
