@@ -11,6 +11,7 @@
 ---@field search_id integer
 ---@field first integer|nil
 ---@field following boolean
+---@field stream fun()|nil
 local M = {
 	page = 1,
 	cursors = {},
@@ -25,6 +26,7 @@ function M.reset()
 	M.source = nil
 	M.view = nil
 	M.following = false
+	M.stream = nil
 end
 
 return M

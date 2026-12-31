@@ -129,6 +129,9 @@ function M.close()
 	end
 
 	vim.api.nvim_clear_autocmds({ group = augroup })
+	if state.following then
+		controller.toggle_follow()
+	end
 	if vim.api.nvim_tabpage_is_valid(state.tabpage) then
 		if #vim.api.nvim_list_tabpages() == 1 then
 			vim.cmd("tabnew")

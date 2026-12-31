@@ -77,16 +77,12 @@ end
 ---@param rec LensRecord
 ---@return { lines: string[], hls: LensHighlight[], breakindent: string, rows: table<integer, LensInspectorRow> }
 local function json(rec)
-	local lines, hls = {}, {}
+	local lines = {}
 	for i, text in ipairs(ui.json(type(rec.raw) == "table" and rec.raw or rec.fields)) do
 		lines[i] = " " .. text
-		local _, key = text:find('^%s*"[^"]*":')
-		if key then
-			hls[#hls + 1] = { line = i - 1, col = 1, end_col = key + 1, group = "LensMuted" }
-		end
 	end
 
-	return { lines = lines, hls = hls, breakindent = "shift:2", rows = {} }
+	return { lines = lines, hls = {}, breakindent = "shift:2", rows = {} }
 end
 
 local function draw()

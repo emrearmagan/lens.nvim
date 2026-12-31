@@ -19,8 +19,15 @@ local M = {}
 local RANGES = { "5m", "15m", "30m", "1h", "4h", "12h", "24h", "7d", "30d", "all" }
 local FOLLOW_MS = 2000
 
+local function stop_stream()
+	if state.stream then
+		state.stream()
+		state.stream = nil
+	end
+end
+
 ---@param id integer
-local function follow(id)
+local function poll(id)
 	vim.defer_fn(function()
 		if id ~= state.search_id or not state.following then
 			return
@@ -29,9 +36,53 @@ local function follow(id)
 		if M.at_newest() then
 			M.run(true)
 		else
-			follow(id)
+			poll(id)
 		end
 	end, FOLLOW_MS)
+end
+
+---@param records LensRecord[]
+local function prepend(records)
+	local result = state.result --[[@as LensResult]]
+
+	-- Page 2 needs a cursor, and only a search gives one.
+	if #result.records + #records > config.options.page_size and not result.next then
+		return M.run(true)
+	end
+
+	for _, rec in ipairs(records) do
+		table.insert(result.records, 1, rec)
+	end
+	result.records = vim.list_slice(result.records, 1, config.options.page_size)
+	result.total = result.total and result.total + #records
+	require("lens.dashboard").render()
+end
+
+---@param id integer
+local function follow(id)
+	local provider = providers.get(state.source.type) --[[@as LensProvider]]
+	if provider.follow and M.at_newest() and type(state.result) == "table" then
+		-- New logs come after the searched range.
+		local req = vim.tbl_extend("force", state.request, { range = {} })
+		state.stream = provider.follow(state.source, req, function(records)
+			if #records == 0 then
+				return
+			elseif not M.at_newest() then
+				-- Paused: one search catches up once back on the newest log.
+				stop_stream()
+				return poll(id)
+			end
+			prepend(records)
+		end, function(_, err)
+			state.stream = nil
+			state.following = false
+			statusline.notify(err or "Follow ended", err and "error" or nil)
+		end)
+	end
+
+	if not state.stream then
+		poll(id)
+	end
 end
 
 -- Pickers have no colors, so excluded filters need the word.
@@ -44,6 +95,7 @@ end
 ---@param page integer
 ---@param quiet? boolean
 local function fetch(page, quiet)
+	stop_stream()
 	state.search_id = state.search_id + 1
 	state.page = page
 	if not quiet then
@@ -164,6 +216,7 @@ end
 function M.toggle_follow()
 	state.following = not state.following
 	if not state.following then
+		stop_stream()
 		return require("lens.dashboard.statusline").refresh()
 	end
 
