@@ -1,0 +1,533 @@
+*lens.txt*  Logs in Neovim   Last change: 2026 Dec 31
+
+Author: Emre Armagan
+
+==============================================================================
+CONTENTS                                                       *lens-contents*
+
+  1. Introduction ............................ |lens-introduction|
+  2. Installation ............................ |lens-installation|
+     Requirements ............................ |lens-requirements|
+  3. Configuration ........................... |lens-configuration|
+  4. Sources ................................. |lens-sources|
+     Elasticsearch and OpenSearch ............ |lens-elasticsearch|
+     Kibana .................................. |lens-kibana|
+     VictoriaLogs ............................ |lens-victorialogs|
+     Loki .................................... |lens-loki|
+     Docker .................................. |lens-docker|
+     Files ................................... |lens-file|
+     Commands ................................ |lens-command|
+     Authentication .......................... |lens-auth|
+  5. Queries ................................. |lens-queries|
+     KQL ..................................... |lens-kql|
+     Time ranges ............................. |lens-time-range|
+     Trace ................................... |lens-trace|
+  6. Parsing ................................. |lens-parsers|
+     Transform ............................... |lens-transform|
+  7. Custom sources .......................... |lens-providers|
+  8. Views ................................... |lens-views|
+  9. Customization ........................... |lens-customization|
+     Highlights .............................. |lens-highlights|
+     Highlight rules ......................... |lens-highlight-rules|
+  10. Commands ............................... |lens-commands|
+  11. Keymaps ................................ |lens-keymaps|
+  12. API .................................... |lens-api|
+
+
+==============================================================================
+1. INTRODUCTION                         *lens* *lens.nvim* *lens-introduction*
+
+Search, read and follow logs from Elasticsearch, OpenSearch, Kibana,
+VictoriaLogs, Loki, Docker, files and commands without leaving your editor.
+
+Run |:Lens| to open the first source, sorted by name. `g?` shows the keys of
+the window you're in.
+
+==============================================================================
+2. INSTALLATION                                            *lens-installation*
+
+With lazy.nvim:
+>lua
+  {
+    "emrearmagan/lens.nvim",
+    dependencies = {
+      "folke/snacks.nvim", -- optional
+    },
+    opts = {},
+  }
+<
+With vim.pack (Neovim 0.12+):
+>lua
+  vim.pack.add({ "https://github.com/emrearmagan/lens.nvim" })
+  require("lens").setup({})
+<
+With no sources configured, `:Lens` opens a demo file with made-up logs.
+
+REQUIREMENTS                                               *lens-requirements*
+
+- Neovim 0.10+
+- `curl` for Elasticsearch, OpenSearch, Kibana, VictoriaLogs and Loki
+- `docker` for Docker sources
+- `tail` for file sources
+
+Run `:checkhealth lens` after setup.
+
+==============================================================================
+3. CONFIGURATION                                          *lens-configuration*
+>lua
+  require("lens").setup({
+    -- See |lens-sources|.
+    sources = {
+      elasticsearch = { ... },
+      opensearch = { ... },
+      kibana = { ... },
+      victorialogs = { ... },
+      loki = { ... },
+      docker = { ... },
+      file = { ... },
+      command = { ... },
+    },
+
+    -- Time range for sources and views that set none. See |lens-time-range|.
+    range = "15m", -- "15m", "2h", "7d", "all" or "now-2h..now-1h"
+    page_size = 100, -- logs per page
+
+    -- first match wins, see |lens-trace|
+    correlation_fields = {
+      "trace.id", "trace_id", "traceId", "transaction.id",
+      "request.id", "request_id", "requestId", "correlation_id", "correlationId",
+    },
+
+    ui = {
+      time_format = "%Y-%m-%d %H:%M:%S.%L", -- strftime, %L is milliseconds
+      highlights = {}, -- see |lens-highlight-rules|
+      fields = { open = false, width = 0.2 },
+      inspector = { open = false, width = 0.4 },
+    },
+
+    -- See |lens-keymaps|.
+    keymaps = {},
+  })
+<
+==============================================================================
+4. SOURCES                                                      *lens-sources*
+
+A source is one place to read logs from: a cluster, a container, a file or a
+command.
+>lua
+  sources = {
+    victorialogs = {
+      home = { url = "http://localhost:9428" },
+    },
+    docker = {
+      api = { container = "api" },
+    },
+  },
+<
+Every source also takes:
+>lua
+  range = "1h", -- default the `range` option
+  timeout = 60, -- seconds per request, for sources with a url
+  views = {}, -- see |lens-views|
+  transform = {}, -- see |lens-transform|
+<
+Sources with a `url` also take the options in |lens-auth|.
+
+ELASTICSEARCH AND OPENSEARCH            *lens-elasticsearch* *lens-opensearch*
+>lua
+  elasticsearch = {
+    prod = {
+      url = "https://es.example.com:9200",
+      index = "logs-*", -- default "*"
+      time_field = "@timestamp", -- default "@timestamp"
+      auth_method = "api_key", -- see |lens-auth|
+      token = vim.env.ES_API_KEY,
+    },
+  },
+  -- Same options as elasticsearch.
+  opensearch = {
+    dev = {
+      url = "https://localhost:9200",
+      auth_method = "basic",
+      basic = { username = "admin", password = "admin" },
+      insecure = true, -- skip TLS checks, for self-signed certificates
+    },
+  },
+<
+Queries are KQL or Lucene, see |lens-queries|. `gi` searches one index, alias
+or data stream instead of `index`.
+
+KIBANA                                                           *lens-kibana*
+
+Same options as |lens-elasticsearch|, the search goes through Kibana.
+>lua
+  kibana = {
+    work = {
+      url = "https://kibana.example.com",
+      space = "ops", -- optional Kibana space
+      index = "logs-*",
+      auth_method = "api_key", -- "api_key" or "cookie" (your browser session)
+      token = vim.env.KIBANA_API_KEY, -- Stack Management > API keys
+    },
+  },
+<
+VICTORIALOGS                                               *lens-victorialogs*
+>lua
+  victorialogs = {
+    home = {
+      url = "http://localhost:9428",
+      account_id = "0", -- optional tenant, sent as AccountID
+      project_id = "0", -- optional tenant, sent as ProjectID
+    },
+  },
+<
+Queries are LogsQL. The time range, filters, sorting and paging are added to
+your query. A query with its own `sort` pipe keeps it.
+
+LOKI                                                               *lens-loki*
+>lua
+  loki = {
+    prod = {
+      url = "http://localhost:3100",
+      org_id = "tenant-1", -- optional tenant, sent as X-Scope-OrgID
+    },
+  },
+<
+Queries are LogQL. An empty query searches every stream with a `job` label.
+A range without a start, like `all`, reads one hour, as Loki does.
+Stream labels become fields, and lines are parsed like local logs, see
+|lens-parsers|.
+
+DOCKER                                                           *lens-docker*
+>lua
+  docker = {
+    api = {
+      container = "api", -- name or id
+      max_lines = 5000, -- newest lines to read
+    },
+    nginx = {
+      container = "web",
+      path = "/var/log/nginx/error.log", -- a file inside the container
+    },
+  },
+<
+Each log gets a `stream` field, "stdout" or "stderr". Without `container`,
+pick one with `gi`.
+
+FILES                                                              *lens-file*
+>lua
+  file = {
+    app = {
+      path = "~/app/logs/app.log",
+      max_lines = 5000, -- newest lines to read
+    },
+    all = {
+      path = { "/var/log/nginx/*.log", "~/app/*.log" }, -- several files and globs
+    },
+  },
+<
+With several files, pick one with `gi`.
+
+COMMANDS                                                        *lens-command*
+
+Anything that prints logs.
+>lua
+  command = {
+    journal = {
+      cmd = { "journalctl", "-u", "nginx", "-n", "2000", "-o", "json" },
+      follow = { "journalctl", "-u", "nginx", "-f", "-n", "0", "-o", "json" }, -- optional, streams new lines
+      max_lines = 5000, -- newest lines to read
+      cwd = "~/app", -- optional
+      env = { TZ = "UTC" }, -- optional
+    },
+    k8s = {
+      cmd = { "sh", "-c", "kubectl logs deploy/api --tail 2000 | grep -v health" }, -- a shell for pipes
+    },
+  },
+<
+A command is a list of the program and its arguments. stdout and stderr are
+both read.
+
+AUTHENTICATION                                                     *lens-auth*
+
+Sources with a `url` take the login next to it:
+>lua
+  prod = {
+    url = "https://es.example.com:9200",
+    auth_method = "api_key", -- "api_key", "bearer", "cookie" or "basic"
+    token = vim.env.ES_API_KEY, -- a string, or a function that returns one
+    -- For "basic":
+    -- basic = { username = "elastic", password = vim.env.ES_PASSWORD },
+    headers = { ["X-Tenant"] = "team-a" }, -- extra headers, values can be functions too
+    insecure = false, -- true skips TLS checks
+  },
+<
+A token function is called again after a 401 or 403, so an expired token gets
+replaced:
+>lua
+  token = function()
+    return vim.trim(vim.fn.system({ "gcloud", "auth", "print-access-token" }))
+  end,
+<
+==============================================================================
+5. QUERIES                                                      *lens-queries*
+
+Queries use the source's own language. For Lucene on Elasticsearch,
+OpenSearch or Kibana, set `language = "lucene"` on a view, see |lens-views|.
+>
+  # KQL: Elasticsearch, OpenSearch and Kibana
+  service.name: checkout and not log.level: (debug or info)
+
+  # KQL, matched locally: Docker, files and commands
+  "connection reset" or (level: error and status >= 500 and path: /api*)
+
+  # Lucene: Elasticsearch, OpenSearch and Kibana
+  status:[500 TO 599] AND url.path:/api*
+
+  # LogsQL: VictoriaLogs
+  error _stream:{app="api"} | fields _time, _msg
+
+  # LogQL: Loki. Filters on fields from the line need | json or | logfmt
+  {app="api"} |= "timeout" | json
+<
+KQL                                                                 *lens-kql*
+
+Docker, files and commands match KQL locally:
+
+- `timeout` and `"connection reset"` match anywhere in the log.
+- `field: value` matches a whole word or number, `field: "a phrase"` a
+  phrase.
+- `field: (a or b)`, `not field: x`, `field: *` (exists) and `field: api*`
+  (wildcard).
+- `field > 500` and `field <= 2026-01-01` compare numbers, then times, then
+  text.
+- `and`, `or`, `not` and parentheses. A space between terms means `and`.
+
+TIME RANGES                                                  *lens-time-range*
+
+`t` picks a preset time range, like `15m` or `7d`. The `range` option on a
+source or view also takes `now-2h..now-1h` or
+`2026-01-01T10:00..2026-01-01T12:00`.
+
+TRACE                                                             *lens-trace*
+
+`T` on a log searches every log with the same value in the first
+`correlation_fields` entry the log has, oldest first. It clears the query
+and filters and keeps the time range.
+
+==============================================================================
+6. PARSING                                                      *lens-parsers*
+
+Plain lines from Docker, files, commands and Loki are already split into
+flat dotted fields:
+
+- JSON, even after a prefix like a timestamp.
+- logfmt, like `level=info msg="hello" user=42`.
+- Text: a leading timestamp (ISO, `2026/01/02`, syslog, Apache) becomes
+  `time`, a level word (`ERROR`, `[warn]`, `INFO:root:`, Go's `[I]`)
+  becomes `level`, klog adds `caller`, and `key=value` pairs become fields.
+- Indented lines, `at ...`, `Caused by:` and `... 12 more` join the line
+  before, so a stack trace stays one log.
+
+The time comes from a field like `@timestamp`, `time` or `ts`. Lines in any
+other format end up in `message`. To pull more fields out of it, or to take
+the time from another field, see |lens-transform|.
+
+TRANSFORM                                                     *lens-transform*
+
+Transformers reshape logs before you see them. Fields they add can be used in
+`columns`, but only Docker, files and commands can search them.
+
+Add `transform` to the source. Its steps run in order. Each one gets one log
+and returns it, or nil to drop it:
+>lua
+  -- Your own step: gets one log and its options, returns the log or nil to drop it.
+  require("lens").register_transformer("rename", function(rec, opts)
+    rec.fields[opts.to], rec.fields[opts.from] = rec.fields[opts.from], nil
+    return rec
+  end)
+
+  transform = {
+    { "extract" }, -- parse the message field (message, msg, _msg, log or line), or pick one with field = "data"
+    { "time", field = "created" }, -- take the time from this field
+    { "rename", from = "msg", to = "message" }, -- the step registered above
+    function(rec) -- the same inline
+      if rec.fields.level == "debug" then
+        return nil
+      end
+
+      rec.fields.host = rec.fields.host or "local"
+      rec.fields.method, rec.fields.path = (rec.fields.message or ""):match("^(%u+) (%S+)")
+      return rec
+    end,
+  },
+<
+
+==============================================================================
+7. CUSTOM SOURCES                                             *lens-providers*
+
+A provider is the code behind a source type. Register your own to read logs
+from any other backend. Its sources go under the name you register it with:
+`sources = { mylogs = { main = { ... } } }`.
+>lua
+  require("lens").register_provider("mylogs", {
+    -- Query languages from lens.core.languages, the first is the default.
+    languages = { require("lens.core.languages").kql },
+    search = function(source, req, on_done) end, -- on_done(err, result), may return a cancel function
+    fields = function(source, req, on_done) end, -- optional, on_done(err, { { name, type? } })
+    targets = function(source, on_done) end, -- optional, on_done(err, { { name, description? } })
+    follow = function(source, req, on_records, on_exit) end, -- optional, returns stop
+  })
+<
+`follow` should pass only new logs that match `req`. For KQL,
+`search.filter(records, req)` does the matching. Without `follow`, `F`
+searches again every 2s. What you pick from `targets` with `gi` arrives as
+`req.target`.
+
+The request:
+>lua
+  {
+    query = "level: error",
+    language = "kql",
+    filters = { { field = "host", value = "a", negate = true } }, -- value nil: exists
+    range = { from = 1767000000000, to = nil }, -- ms, nil: open end
+    sort = "desc",
+    size = 100,
+    cursor = nil, -- nil on page 1, then whatever `next` was
+    target = nil, -- picked with `gi`, or the view's `target`
+  }
+<
+The result:
+>lua
+  {
+    -- { time = ms, fields = { ["service.name"] = "api" }, raw = line_or_doc }
+    records = { ... },
+    total = 1234, -- optional
+    next = 100, -- cursor of the next page, nil on the last page
+    warning = nil, -- shown in the statusline
+  }
+<
+`fields` lists the field names your backend knows, so the fields panel and
+completion offer them before a log on screen has them. Without it, they show
+the fields of the logs on screen.
+
+==============================================================================
+8. VIEWS                                                          *lens-views*
+
+A view is a saved search on a source: its query, filters, columns and time
+range.
+>lua
+  elasticsearch = {
+    work = {
+      url = "https://es.example.com:9200",
+      views = {
+        {
+          name = "Checkout",
+          key = "1", -- optional, jumps to the view
+          query = "service.name: (checkout or payments)", -- in the source's language
+          language = "kql", -- optional, one of the source's languages
+          range = "1h", -- default the source's range
+          sort = "desc", -- "desc" or "asc"
+          -- "time" is the log's time, "document" all its fields, fields from a transform work too.
+          -- Without it: time, level and message, or all fields when there's no message.
+          columns = { "time", "log.level", "service.name", "message" },
+          widths = { ["service.name"] = 14 }, -- max widths, the rest fit their values
+          filters = {
+            { field = "service.environment", value = "production" },
+            { field = "http.response.status_code", value = 200, negate = true }, -- NOT
+            { field = "error.message" }, -- no value: the field exists
+          },
+          target = "logs-checkout", -- optional, only this index, container or file of the source
+        },
+      },
+    },
+  },
+<
+==============================================================================
+9. CUSTOMIZATION                                          *lens-customization*
+
+HIGHLIGHTS                                                   *lens-highlights*
+
+The colors come from your colorscheme, so they fit light and dark themes.
+Override any group after `setup()`:
+>lua
+  vim.api.nvim_set_hl(0, "LensMuted", { link = "Comment" })
+  vim.api.nvim_set_hl(0, "LensError", { fg = "#f7768e" })
+<
+HIGHLIGHT RULES                                         *lens-highlight-rules*
+
+Level words, 4xx and 5xx status codes and times are colored already. With
+KQL, the words you search for are highlighted too. Add your own patterns,
+like paths or ids:
+>lua
+  ui = {
+    highlights = {
+      { pattern = "status=%d+", color = "#50fa7b" },
+      { pattern = "/api/[%w_/%-%.]+", color = "#8be9fd" },
+      { pattern = "%f[%w]user_id=%S+", group = "Identifier" },
+    },
+  }
+<
+- `pattern` is a Lua pattern.
+- `group` is a highlight group, or use `color` with a hex color.
+
+Rules apply to every column except `time`.
+
+==============================================================================
+10. COMMANDS                                                   *lens-commands*
+
+:Lens                                                                  *:Lens*
+:Lens                 Open the first source, sorted by name.
+:Lens open {source}   Open a source on its first view.
+:Lens close           Close Lens.
+
+==============================================================================
+11. KEYMAPS                                                     *lens-keymaps*
+
+Set an action to `false` to disable it, or set it to a list to add aliases.
+>lua
+  require("lens").setup({
+    keymaps = {
+      ui = {
+        help = "g?", -- keys of the window you're in
+        close = "q",
+        select = { "<CR>", "o" }, -- inspect the log, or show a field's values in the fields panel
+        next_view = "<Tab>", -- next view, or Fields and JSON in the inspector
+        previous_view = "<S-Tab>",
+        next_page = "]p",
+        previous_page = "[p",
+        first_page = "[P",
+        refresh_view = "R",
+        search = "i", -- edit the query
+        copy = "y", -- the field or value under the cursor
+        copy_record = "Y", -- the whole log
+      },
+      logs = {
+        include = "+", -- filter for the value, in the fields panel and inspector
+        exclude = "!", -- filter it out
+        filters = "X", -- remove filters
+        toggle_fields = "f", -- the fields panel
+        time_range = "t",
+        source = "s",
+        target = "gi", -- index, container or file
+        sort = "S", -- newest or oldest first
+        follow = "F", -- new logs as they come. Docker, files and commands stream them, the rest search every 2s
+        trace = "T", -- logs with the same trace or request id
+        history = "gh", -- recent searches
+      },
+    },
+  })
+<
+==============================================================================
+12. API                                                             *lens-api*
+>lua
+  local lens = require("lens")
+
+  lens.open() -- the first source, sorted by name
+  lens.open("work") -- a source by name, on its first view
+  lens.close()
+  lens.register_provider(name, provider) -- see |lens-providers|
+  lens.register_transformer(name, fn) -- see |lens-transform|
+<
+
+ vim:tw=78:ts=8:noet:ft=help:norl:
