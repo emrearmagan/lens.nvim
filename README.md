@@ -219,6 +219,9 @@ prod = {
 },
 ```
 
+> [!CAUTION]
+> OAuth is new and not tested with every server yet. It works for my setup, but if it doesn't work for yours, please [open an issue](https://github.com/emrearmagan/lens.nvim/issues).
+
 `auth_method = "oauth"` signs in once in the browser with `:Lens auth <source>`. The token is kept and refreshed.
 The source has to accept bearer tokens from that issuer.
 
@@ -227,10 +230,10 @@ prod = {
   url = "https://kibana.example.com",
   auth_method = "oauth",
   oauth = {
-    issuer = "https://auth.example.com", -- your OAuth or OpenID Connect server
+    issuer = "https://auth.example.com", -- your OAuth or OpenID Connect server, optional when the source names it
     client_id = "lens", -- a public client there
     flow = "browser", -- or "device" to sign in with a code
-    callback_port = 8080, -- optional, for a fixed redirect uri http://127.0.0.1:8080/callback
+    redirect_uri = "http://127.0.0.1:8080/callback", -- optional, a fixed one instead of a random port
     scopes = { "openid", "offline_access" }, -- optional
   },
 },
