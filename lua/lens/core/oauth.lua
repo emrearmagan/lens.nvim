@@ -87,9 +87,9 @@ end
 ---@param issuer string
 ---@param on_done fun(err: string|nil, meta: table|nil)
 local function discover(issuer, on_done)
-	local origin, rest = issuer:match("^(https://[^/?#]+)([^?#]*)$")
-	if not origin then
-		return on_done("oauth.issuer must be an https url without query or fragment")
+	local origin, host, rest = issuer:match("^(https?://([^/?#:]+)[^/?#]*)([^?#]*)$")
+	if not origin or not (issuer:find("^https://") or host == "localhost" or host == "127.0.0.1") then
+		return on_done("oauth.issuer must be an https url, or http on localhost, without query or fragment")
 	end
 	rest = rest:gsub("/+$", "")
 	local urls = {

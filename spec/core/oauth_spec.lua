@@ -157,6 +157,16 @@ describe("oauth", function()
 		assert.matches("issuer https://evil%.test", (wait(oauth.login, source, function() end)))
 	end)
 
+	it("takes http issuers only on localhost", function()
+		local remote = vim.tbl_deep_extend("force", source, { oauth = { issuer = "http://auth.test" } })
+		assert.matches("https", (wait(oauth.login, remote, function() end)))
+
+		local loopback =
+			vim.tbl_deep_extend("force", source, { oauth = { issuer = "http://localhost:8180/realms/lens" } })
+		wait(oauth.login, loopback, function() end)
+		assert.are.equal("http://localhost:8180/.well-known/oauth-authorization-server/realms/lens", sent[1].url)
+	end)
+
 	it("refreshes a token that ran out once for everyone waiting", function()
 		expired_token("https://auth.test/token")
 		routes["https://auth.test/token"] = {
