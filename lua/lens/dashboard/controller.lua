@@ -89,13 +89,14 @@ local function under_cursor()
 	return result.records[i], total and (n .. " of " .. ui.number(total)) or n
 end
 
----@param changes { query?: string, language?: string, range?: string, filters?: LensFilter[] }
+---@param changes { query?: string, language?: string, range?: string, filters?: LensFilter[], sort?: "desc"|"asc" }
 local function search(changes)
 	local current = {
 		query = state.view.query or "",
 		language = M.language().name,
 		range = M.range(),
 		filters = state.view.filters or {},
+		sort = state.view.sort or "desc",
 	}
 	local wanted = vim.tbl_extend("force", current, changes)
 	if vim.deep_equal(wanted, current) then
@@ -152,13 +153,20 @@ end
 
 function M.toggle_follow()
 	state.following = not state.following
-	if state.following then
-		if state.first then
-			vim.api.nvim_win_set_cursor(state.win, { state.first, 0 })
-		end
-		M.run(true)
+	if not state.following then
+		return require("lens.dashboard.statusline").refresh()
 	end
-	require("lens.dashboard.statusline").refresh()
+
+	if state.first then
+		vim.api.nvim_win_set_cursor(state.win, { state.first, 0 })
+	end
+	search({ sort = "desc" })
+end
+
+function M.toggle_sort()
+	-- Following keeps the newest logs on top, so oldest first ends it.
+	state.following = false
+	search({ sort = (state.view.sort or "desc") == "desc" and "asc" or "desc" })
 end
 
 function M.next_page()

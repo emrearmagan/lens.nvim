@@ -129,10 +129,11 @@ local function logs(lines, hls, records, view, language, width)
 	local names = view.columns or record.columns(records)
 	local widths = view.widths or {}
 	local fmt = config.options.ui.time_format
+	local arrow = view.sort == "asc" and icons.ascending or icons.descending
 	local columns = {}
 	for i, name in ipairs(names) do
 		local fixed = widths[name] or (name == "time" and util.width(time.format(time.now(), fmt)) or nil)
-		columns[i] = { label = name, width = fixed }
+		columns[i] = { label = name == "time" and (name .. " " .. arrow) or name, width = fixed }
 	end
 
 	local texts, missing = {}, {}

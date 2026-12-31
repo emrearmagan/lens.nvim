@@ -7,4 +7,6 @@ return {
 	exclude = "−",
 	collapsed = "▸",
 	expanded = "▾",
+	ascending = "↑",
+	descending = "↓",
 }
