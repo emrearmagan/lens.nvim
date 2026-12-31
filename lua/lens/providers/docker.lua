@@ -35,12 +35,13 @@ local function logs_cmd(source, container, opts)
 	local tail = tostring(opts.tail)
 	local cmd
 	if source.path then
-		cmd = { "docker", "exec", container, "tail", "-n", tail }
 		if opts.follow then
-			cmd[#cmd + 1] = "-F"
+			-- Killing `docker exec` leaves tail running in the container, but it closes stdin,
+			-- so `read` returns and kills it. This also works when Neovim crashes.
+			local script = string.format('tail -n %s -F "$1" & read _; kill $!', tail)
+			return { "docker", "exec", "-i", container, "sh", "-c", script, "sh", source.path }
 		end
-		cmd[#cmd + 1] = source.path
-		return cmd
+		return { "docker", "exec", container, "tail", "-n", tail, source.path }
 	end
 	cmd = { "docker", "logs", "--timestamps", "--tail", tail }
 	if opts.follow then
@@ -130,7 +131,8 @@ function M.follow(source, req, on_records, on_exit)
 		return nil
 	end
 
-	return process.stream(logs_cmd(source, name, { tail = 0, follow = true }), {}, function(lines, stream)
+	local cmd = logs_cmd(source, name, { tail = 0, follow = true })
+	return process.stream(cmd, { stdin = source.path ~= nil }, function(lines, stream)
 		on_records(search.filter(to_records(lines, source, stream), req) or {})
 	end, on_exit)
 end
