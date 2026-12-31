@@ -30,6 +30,7 @@ local M = { languages = { languages.logql } }
 
 -- Loki needs a stream selector, so an empty query reads every stream with a job label.
 local ALL_STREAMS = '{job=~".+"}'
+local PARSERS = { "json", "logfmt", "pattern", "regexp", "unpack" }
 
 ---@param ms integer
 ---@return string
@@ -49,6 +50,40 @@ local function increment(ts)
 	return ts:sub(1, i - 1) .. string.char(ts:byte(i) + 1) .. string.rep("0", #ts - i)
 end
 
+---@param field string
+---@return string
+local function label(field)
+	return (field:gsub("[^%w_]", "_"))
+end
+
+---@param query string
+---@return boolean
+local function parses(query)
+	for _, name in ipairs(PARSERS) do
+		if query:find("|%s*" .. name .. "%f[^%w_]") then
+			return true
+		end
+	end
+
+	return false
+end
+
+---@param req LensRequest
+---@param known { name: string }[]
+---@return string|nil
+local function unlabeled(req, known)
+	local labels = {}
+	for _, f in ipairs(known) do
+		labels[f.name] = true
+	end
+
+	for _, f in ipairs(req.filters) do
+		if not labels[label(f.field)] then
+			return f.field .. " isn't a Loki label, add | json or | logfmt to filter on it"
+		end
+	end
+end
+
 ---@param req LensRequest
 ---@return string
 local function build(req)
@@ -58,11 +93,11 @@ local function build(req)
 	end
 
 	for _, f in ipairs(req.filters) do
-		local label = f.field:gsub("[^%w_]", "_")
+		local name = label(f.field)
 		if f.value == nil then
-			q = q .. string.format(' | %s %s ""', label, f.negate and "=" or "!=")
+			q = q .. string.format(' | %s %s ""', name, f.negate and "=" or "!=")
 		else
-			q = q .. string.format(" | %s %s %s", label, f.negate and "!=" or "=", util.quote(record.tostring(f.value)))
+			q = q .. string.format(" | %s %s %s", name, f.negate and "!=" or "=", util.quote(record.tostring(f.value)))
 		end
 	end
 
@@ -119,43 +154,56 @@ function M.search(source, req, on_done)
 		params[desc and "end" or "start"] = req.cursor
 	end
 
-	return get(source, "/loki/api/v1/query_range", params, function(err, data)
-		if not data then
-			return on_done(err)
-		end
-
-		local result = data.data
-		if result.resultType ~= "streams" then
-			return on_done("Lens shows log queries only; this LogQL returns " .. result.resultType)
-		end
-
-		local records = {}
-		for _, stream in ipairs(result.result) do
-			for _, value in ipairs(stream.values) do
-				local ts, line = value[1], value[2]
-				local rec = parse.line(line)
-				rec.fields = vim.tbl_extend("keep", rec.fields, stream.stream)
-				rec.time = tonumber(ts:sub(1, -7)) -- nanoseconds to milliseconds
-				rec.raw = { stream = stream.stream, ts = ts, line = line }
-				records[#records + 1] = rec
-			end
-		end
-
-		-- Lines of one burst share a millisecond, so sort by the nanosecond strings.
-		-- They all have 19 digits, so string order is time order.
-		table.sort(records, function(a, b)
-			if desc then
-				return a.raw.ts > b.raw.ts
+	---@param warning string|nil
+	local function run(warning)
+		return get(source, "/loki/api/v1/query_range", params, function(err, data)
+			if not data then
+				return on_done(err)
 			end
 
-			return a.raw.ts < b.raw.ts
+			local result = data.data
+			if result.resultType ~= "streams" then
+				return on_done("Lens shows log queries only; this LogQL returns " .. result.resultType)
+			end
+
+			local records = {}
+			for _, stream in ipairs(result.result) do
+				for _, value in ipairs(stream.values) do
+					local ts, line = value[1], value[2]
+					local rec = parse.line(line)
+					rec.fields = vim.tbl_extend("keep", rec.fields, stream.stream)
+					rec.time = tonumber(ts:sub(1, -7)) -- nanoseconds to milliseconds
+					rec.raw = { stream = stream.stream, ts = ts, line = line }
+					records[#records + 1] = rec
+				end
+			end
+
+			-- Lines of one burst share a millisecond, so sort by the nanosecond strings.
+			-- They all have 19 digits, so string order is time order.
+			table.sort(records, function(a, b)
+				if desc then
+					return a.raw.ts > b.raw.ts
+				end
+
+				return a.raw.ts < b.raw.ts
+			end)
+
+			local edge = records[#records]
+			on_done(nil, {
+				records = transformers.run(records, source.transform, source),
+				next = #records >= req.size and (desc and edge.raw.ts or increment(edge.raw.ts)) or nil,
+				warning = warning,
+			})
 		end)
+	end
 
-		local edge = records[#records]
-		on_done(nil, {
-			records = transformers.run(records, source.transform, source),
-			next = #records >= req.size and (desc and edge.raw.ts or increment(edge.raw.ts)) or nil,
-		})
+	-- Loki filters only see labels, plus the fields a parser like | json adds.
+	if #req.filters == 0 or parses(req.query) then
+		return run(nil)
+	end
+
+	return M.fields(source, req, function(_, known)
+		run(unlabeled(req, known))
 	end)
 end
 

@@ -77,7 +77,7 @@ M.defaults = {
 			previous_page = "[p",
 			first_page = "[P",
 			refresh_view = "R",
-			search = "/",
+			search = "i",
 			copy = "y",
 			copy_record = "Y",
 		},

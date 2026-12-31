@@ -15,7 +15,9 @@ describe("loki", function()
 			{ ts = string.format("17670000%02d000000000", i), line = string.format('level=info msg="line %d"', i) }
 	end
 	local function query_range(r)
-		if r.query.query == "{bad" then
+		if r.url:find("/labels$") then
+			return 200, { status = "success", data = { "app", "job" } }
+		elseif r.query.query == "{bad" then
 			return 400, "parse error at line 1, col 5: syntax error"
 		end
 		local start, stop = r.query.start, r.query["end"]
@@ -66,6 +68,19 @@ describe("loki", function()
 			})
 		)
 		assert.are.equal('{job=~".+"}', query())
+	end)
+
+	it("warns about filters on fields that are no labels", function()
+		serve(query_range)
+		local level = { { field = "level", value = "info" } }
+		local _, res = search("loki", source, { filters = level })
+		assert.are.equal("level isn't a Loki label, add | json or | logfmt to filter on it", res.warning)
+
+		_, res = search("loki", source, { query = '{app="api"} | logfmt', filters = level })
+		assert.is_nil(res.warning)
+
+		_, res = search("loki", source, { filters = { { field = "app", value = "api" } } })
+		assert.is_nil(res.warning)
 	end)
 
 	it("searches streams and parses lines", function()
