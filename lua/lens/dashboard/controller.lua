@@ -194,13 +194,21 @@ function M.first_page()
 end
 
 function M.edit_query()
+	local provider = providers.get(state.source.type) --[[@as LensProvider]]
+	local known = {}
+	if provider.fields then
+		provider.fields(state.source, state.request, function(_, list)
+			known = list or {}
+		end)
+	end
+
 	prompt.open({
 		prompt = M.language().label,
 		default = state.view.query or "",
 		complete = function(arglead, before)
 			local result = state.result
 			local records = type(result) == "table" and result.records or {}
-			return query.candidates({ language = M.language(), records = records, known = {} }, arglead, before)
+			return query.candidates({ language = M.language(), records = records, known = known }, arglead, before)
 		end,
 		on_submit = function(text)
 			search({ query = vim.trim(text) })
