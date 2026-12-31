@@ -210,7 +210,7 @@ transform = {}, -- see Transformers below
 ```lua
 prod = {
   url = "https://es.example.com:9200",
-  auth_method = "api_key", -- "api_key", "bearer", "cookie" or "basic"
+  auth_method = "api_key", -- "api_key", "bearer", "cookie", "basic" or "oauth"
   token = vim.env.ES_API_KEY, -- a string, or a function that returns one
   -- For "basic":
   -- basic = { username = "elastic", password = vim.env.ES_PASSWORD },
@@ -238,6 +238,33 @@ prod = {
   },
 },
 ```
+
+</details>
+
+<details>
+<summary><strong>MCP</strong></summary>
+
+> [!CAUTION]
+> MCP is new and not tested with every server yet. If it doesn't work with yours, please [open an issue](https://github.com/emrearmagan/lens.nvim/issues).
+
+Some sources can go through an MCP server instead of their own API. Set `transport = "mcp"` and point `url` at the server.
+
+```lua
+elasticsearch = {
+  logs = {
+    url = "https://mcp.example.com/mcp",
+    transport = "mcp",
+    index = "logs-*",
+    auth_method = "oauth", -- see Authentication
+    oauth = { client_id = "lens" }, -- the server names its auth server
+  },
+},
+```
+
+| Source | The server needs |
+| --- | --- |
+| elasticsearch, opensearch | a `search` tool that takes `index` and the query DSL as an object, and returns the raw search response. Only search works this way, so there is no index picker and fields come from the logs on screen |
+| victorialogs | the `query` and `field_names` tools, like the [VictoriaLogs MCP server](https://github.com/VictoriaMetrics/mcp-victorialogs) |
 
 </details>
 

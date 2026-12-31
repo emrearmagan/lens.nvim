@@ -43,8 +43,11 @@
 ---@class LensLocalSource : LensSource
 ---@field max_lines? integer Newest lines to read. Default 5000
 
+---@alias LensTransport "mcp"
+
 ---@class LensProvider
 ---@field languages LensLanguage[] The first is the default
+---@field transport? LensTransport Another way to reach the source, besides its own API
 ---@field search fun(source: LensSource, req: LensRequest, on_done: fun(err: string|nil, result: LensResult|nil)): fun()|nil
 ---@field fields? fun(source: LensSource, req: LensRequest, on_done: fun(err: string|nil, fields: { name: string, type?: string }[]|nil)): fun()|nil Without it, only fields of the logs on screen are known
 ---@field targets? fun(source: LensSource, on_done: fun(err: string|nil, targets: { name: string, description?: string }[]|nil)) Indices, containers or files to pick from

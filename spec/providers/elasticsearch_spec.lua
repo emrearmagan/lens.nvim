@@ -1,4 +1,4 @@
----@diagnostic disable: need-check-nil
+---@diagnostic disable: need-check-nil, duplicate-set-field, undefined-field
 local providers = require("lens.providers")
 local support = require("spec.support.providers")
 
@@ -119,6 +119,32 @@ describe("elasticsearch", function()
 		end)
 		err = search("kibana", { type = "kibana", url = "http://kibana:5601", index = "logs-*" }, {})
 		assert.are.equal("HTTP 400: [request body]: expected value at line 1", err)
+	end)
+
+	it("searches through the search tool of an MCP server", function()
+		local mcp = require("lens.providers.mcp")
+		local real_call, args, answer = mcp.call, nil, nil
+		mcp.call = function(_, name, build, on_done)
+			assert.are.equal("search", name)
+			args = build({ properties = { index = { type = "string" }, query_body = { type = "object" } } })
+			vim.schedule(function()
+				on_done(nil, answer)
+			end)
+			return function() end
+		end
+		local over_mcp = vim.tbl_extend("force", source, { transport = "mcp" })
+
+		answer = { content = { { type = "text", text = vim.json.encode(es_hits(2, 2)) } } }
+		local err, res = search("elasticsearch", over_mcp)
+		assert.is_nil(err)
+		assert.are.equal(2, #res.records)
+		assert.are.equal("logs-*", args.index)
+		assert.are.equal(11, args.query_body.size)
+
+		answer = { content = { { type = "text", text = "Found 2 documents" } } }
+		assert.matches("has to return the Elasticsearch response", (search("elasticsearch", over_mcp)))
+		assert.matches("not available over MCP", (call(providers.get("elasticsearch").targets, over_mcp)))
+		mcp.call = real_call
 	end)
 
 	it("lists fields and targets", function()
