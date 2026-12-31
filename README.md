@@ -1,6 +1,7 @@
 [![Neovim](https://img.shields.io/badge/Neovim-0.10+-blue.svg)](https://neovim.io/)
 [![Version](https://img.shields.io/github/v/tag/emrearmagan/lens.nvim.svg)](https://github.com/emrearmagan/lens.nvim/tags)
 [![CI](https://github.com/emrearmagan/lens.nvim/actions/workflows/ci.yml/badge.svg)](https://github.com/emrearmagan/lens.nvim/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/emrearmagan/lens.nvim?style=flat-square&color=blue)](LICENSE)
 
 # lens.nvim
 
@@ -429,3 +430,11 @@ keymaps = {
 - [ ] Alerts: notify when a followed search matches.
 - [ ] Share a search as a link.
 - [ ] Search a whole file or Docker log, not just the newest `max_lines`.
+
+## Contributing
+
+Contributions are welcome! If you'd like to contribute, please open an [issue](https://github.com/emrearmagan/lens.nvim/issues) or [pull request](https://github.com/emrearmagan/lens.nvim/pulls) on GitHub. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+MIT License - see [LICENSE](LICENSE) for details.
