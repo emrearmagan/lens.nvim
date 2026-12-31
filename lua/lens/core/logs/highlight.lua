@@ -1,7 +1,7 @@
 -- Finds what to color in log text: levels, times, HTTP errors, your rules and your search words.
 --
 -- Usage:
---   highlight.rules(query, language, field)   the built-in rules, then ui.highlights, then the KQL search words for that field
+--   highlight.rules(query, language, field, custom)   the built-in rules, then your custom ones, then the KQL search words for that field
 --   highlight.spans(text, rules)       where the rules match, in rule order, so later ones win
 --
 -- Example:
@@ -10,7 +10,6 @@
 --     { from = 11, to = 16, group = "LensError" }   ERROR
 --     { from = 3, to = 10, group = "LensMatch" }         timeout
 
-local config = require("lens.config")
 local kql = require("lens.core.languages.kql_parser")
 local search = require("lens.core.logs.search")
 local util = require("lens.core.util")
@@ -81,10 +80,11 @@ end
 ---@param query? string
 ---@param language? string
 ---@param field? string
+---@param custom? LensHighlightRule[]
 ---@return LensHighlightRule[]
-function M.rules(query, language, field)
+function M.rules(query, language, field, custom)
 	local out = vim.list_extend({}, RULES)
-	vim.list_extend(out, config.options.ui.highlights)
+	vim.list_extend(out, custom or {})
 	if language == "kql" and query then
 		for _, pattern in ipairs(search_patterns(query, field)) do
 			out[#out + 1] = { pattern = pattern, group = "LensMatch" }

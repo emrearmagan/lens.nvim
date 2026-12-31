@@ -1,9 +1,8 @@
-local config = require("lens.config")
 local highlight = require("lens.core.logs.highlight")
 
-local function groups(text, query, language, field)
+local function groups(text, query, language, field, custom)
 	local out = {}
-	for _, s in ipairs(highlight.spans(text, highlight.rules(query, language, field))) do
+	for _, s in ipairs(highlight.spans(text, highlight.rules(query, language, field, custom))) do
 		out[#out + 1] = text:sub(s.from + 1, s.to) .. "=" .. (s.group or s.color)
 	end
 	return out
@@ -25,14 +24,12 @@ describe("highlight", function()
 	end)
 
 	it("adds your rules after the built-in ones and stops on empty matches", function()
-		config.options.ui.highlights = {
+		local custom = {
 			{ pattern = "%d%d", group = "Status" },
 			{ pattern = "user", color = "#50fa7b" },
 			{ pattern = "x*", group = "Empty" },
 		}
-		local out = groups("warn 42 user")
-		config.options.ui.highlights = {}
-		assert.are.same({ "warn=LensWarn", "42=Status", "user=#50fa7b" }, out)
+		assert.are.same({ "warn=LensWarn", "42=Status", "user=#50fa7b" }, groups("warn 42 user", nil, nil, nil, custom))
 	end)
 
 	it("colors times and HTTP errors", function()
