@@ -479,8 +479,12 @@ Rules apply to every column except `time`.
 :Lens                                                                  *:Lens*
 :Lens                 Open the source you used last, or the first by name.
 :Lens open {source}   Open a source on its first view.
-:Lens clear           Delete the query history and the last used source.
+:Lens clear           Delete the query history, the last used source and the
+                      log.
 :Lens close           Close Lens.
+
+Every request goes to `lens.log`, with the response when it fails. On Neovim
+0.13+, open it with `:log lens`.
 
 ==============================================================================
 11. KEYMAPS                                                     *lens-keymaps*

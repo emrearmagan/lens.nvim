@@ -385,8 +385,10 @@ See [all highlight groups](https://github.com/emrearmagan/lens.nvim/blob/main/lu
 
 - `:Lens` opens the source you used last, or the first one by name
 - `:Lens open <source>` opens a source on its first view
-- `:Lens clear` deletes the query history and the last used source
+- `:Lens clear` deletes the query history, the last used source and the log
 - `:Lens close` closes Lens
+
+Every request goes to `lens.log`, with the response when it fails. On Neovim 0.13+, open it with `:log lens`.
 
 ## Keymaps
 
