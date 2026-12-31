@@ -81,7 +81,7 @@ M.defaults = {
 			copy_record = "Y",
 		},
 		logs = {
-			include = "=",
+			include = "+",
 			exclude = "!",
 			filters = "X",
 			toggle_column = "<Space>",

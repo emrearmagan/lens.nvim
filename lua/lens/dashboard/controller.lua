@@ -246,12 +246,17 @@ end
 ---@param filter LensFilter
 function M.filter(filter)
 	local filters = {}
+	local again = false
 	for _, f in ipairs(state.view.filters or {}) do
-		if f.field ~= filter.field or not vim.deep_equal(f.value, filter.value) then
+		if vim.deep_equal(f, filter) then
+			again = true
+		elseif f.field ~= filter.field or not vim.deep_equal(f.value, filter.value) then
 			filters[#filters + 1] = f
 		end
 	end
-	filters[#filters + 1] = filter
+	if not again then
+		filters[#filters + 1] = filter
+	end
 	search({ filters = filters })
 end
 
