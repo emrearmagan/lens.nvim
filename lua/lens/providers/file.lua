@@ -72,7 +72,7 @@ function M.targets(source, on_done)
 		on_done(
 			nil,
 			vim.tbl_map(function(path)
-				return { name = path, description = vim.fn.fnamemodify(path, ":~:.") }
+				return { name = path }
 			end, list_files(source))
 		)
 	end)

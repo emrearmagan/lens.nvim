@@ -21,6 +21,7 @@ local KEYS = {
 	{ "logs.sort", "Oldest or newest first", controller.toggle_sort },
 	{ "logs.trace", "Logs of the same request", controller.trace },
 	{ "logs.source", "Switch source", controller.pick_source },
+	{ "logs.target", "Pick an index, container or file", controller.pick_target },
 	{ "ui.next_view", "Next view", util.partial(controller.cycle_view, 1) },
 	{ "ui.previous_view", "Previous view", util.partial(controller.cycle_view, -1) },
 	{ "ui.help", "Show keys", help.show },

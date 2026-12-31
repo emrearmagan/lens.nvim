@@ -159,7 +159,7 @@ local function current()
 	}
 end
 
----@param changes { query?: string, language?: string, range?: string, filters?: LensFilter[], sort?: "desc"|"asc" }
+---@param changes { query?: string, language?: string, range?: string, filters?: LensFilter[], sort?: "desc"|"asc", target?: string }
 local function search(changes)
 	local now = current()
 	local wanted = vim.tbl_extend("force", now, changes)
@@ -375,6 +375,36 @@ function M.pick_source()
 		if source and source ~= state.source then
 			require("lens.dashboard").show(source, source.views[1])
 		end
+	end)
+end
+
+function M.pick_target()
+	local provider = providers.get(state.source.type) --[[@as LensProvider]]
+	if not provider.targets then
+		return statusline.notify("This source has nothing to pick")
+	end
+
+	provider.targets(state.source, function(err, targets)
+		if not targets then
+			return statusline.notify(err or "Nothing to pick", "error")
+		end
+
+		local width = 0
+		for _, target in ipairs(targets) do
+			width = math.max(width, ui.width(target.name))
+		end
+
+		vim.ui.select(targets, {
+			prompt = "Index, container or file",
+			format_item = function(target)
+				local mark = target.name == state.view.target and icons.dot or " "
+				return string.format("%s %s   %s", mark, ui.pad(target.name, width), target.description or "")
+			end,
+		}, function(target)
+			if target then
+				search({ target = target.name })
+			end
+		end)
 	end)
 end
 
