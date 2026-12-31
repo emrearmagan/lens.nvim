@@ -44,6 +44,7 @@ local RULES = {
 	status("5", "LensError"),
 	level("trace", "LensMuted"),
 	level("debug", "LensMuted"),
+	level("info", "LensInfo"),
 	level("warn", "LensWarn"),
 	level("warning", "LensWarn"),
 	level("error", "LensError"),

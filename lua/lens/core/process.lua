@@ -51,7 +51,7 @@ function M.run(cmd, opts, on_done)
 end
 
 ---@param cmd string[]
----@param opts { cwd?: string, env?: table<string, string> }
+---@param opts { cwd?: string, env?: table<string, string>, stdin?: boolean } stdin keeps a pipe open until it stops
 ---@param on_lines fun(lines: string[], stream: "stdout"|"stderr")
 ---@param on_exit fun(code: integer, err: string|nil)
 ---@return fun() stop
@@ -90,6 +90,7 @@ function M.stream(cmd, opts, on_lines, on_exit)
 		text = true,
 		cwd = opts.cwd,
 		env = opts.env,
+		stdin = opts.stdin,
 		stdout = reader("stdout"),
 		stderr = reader("stderr"),
 	}, function(out)
