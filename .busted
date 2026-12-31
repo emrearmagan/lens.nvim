@@ -1,6 +1,14 @@
 return {
-	default = {
-		lua = "nlua",
+	_all = {
+		coverage = false,
 		lpath = "lua/?.lua;lua/?/init.lua;./?.lua",
+		lua = "nlua",
+		helper = "spec/minimal_init.lua",
+	},
+	default = {
+		verbose = true,
+	},
+	tests = {
+		verbose = true,
 	},
 }

@@ -53,10 +53,6 @@ jobs:
           luaVersion: "5.1"
       - name: Set up LuaRocks
         uses: leafo/gh-actions-luarocks@v6
-      - name: Install Busted
-        run: |
-          luarocks install busted 2.3.0
-          luarocks install nlua 0.3.1
       - name: Run tests
         run: make test
 
