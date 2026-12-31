@@ -11,6 +11,7 @@ end
 describe("highlight", function()
 	it("colors level words in any case, only whole words", function()
 		assert.are.same({ "debug=LensMuted", "ERROR=LensError" }, groups("debug: ERROR in errors.go"))
+		assert.are.same({ "INFO=LensInfo" }, groups("INFO informed"))
 	end)
 
 	it("colors search words as whole words, not other fields or negated ones", function()

@@ -28,6 +28,7 @@ local function groups()
 	local text = fg("Normal")
 	local muted = fg("Comment") or fg("NonText")
 	local accent = fg("Function") or fg("Identifier")
+	local info = fg("DiagnosticInfo") or accent
 	local warn = fg("DiagnosticWarn") or fg("WarningMsg")
 	local err = fg("DiagnosticError") or fg("ErrorMsg")
 	local ok = fg("DiagnosticOk") or fg("String")
@@ -36,6 +37,7 @@ local function groups()
 	return {
 		LensMuted = { fg = muted },
 		LensAccent = { fg = accent },
+		LensInfo = { fg = info },
 		LensWarn = { fg = warn },
 		LensError = { fg = err },
 		LensMatch = { link = "Search" },
