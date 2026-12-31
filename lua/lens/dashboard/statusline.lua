@@ -25,12 +25,13 @@ end
 local function views(source)
 	local out = {}
 	for _, view in ipairs(source.views) do
-		local label = (view.key and (view.key .. " ") or "") .. view.name
-		out[#out + 1] = { label, view == state.view and "LensFooterActive" or nil }
+		local active = view == state.view
+		local label = (view.key and (view.key .. " ") or "") .. view.name .. (active and "*" or "")
+		out[#out + 1] = { label, active and "LensFooterActive" or nil }
 	end
 
 	if not state.view.name then
-		out[#out + 1] = { "Search", "LensFooterActive" }
+		out[#out + 1] = { "Search*", "LensFooterActive" }
 	end
 
 	return out

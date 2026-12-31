@@ -6,6 +6,7 @@
 --   record.fields(records, known)   every field and how many records have it
 --   record.top(records, field)      values of a field, most common first
 --   record.columns(records)         guess good columns from the fields
+--   record.sort(records, order)     sorts by time, "asc" or "desc"
 
 local M = {}
 
@@ -159,6 +160,27 @@ function M.columns(records)
 	local level = first({ "log.level", "level", "severity", "lvl" })
 	local message = first({ "message", "msg", "_msg", "log", "line" }) or "document"
 	return level and { "time", level, message } or { "time", message }
+end
+
+---Sorts by time. Records without a time stick to the one before them, and equal times
+---keep their order, so lines that belong together stay together.
+---@param records LensRecord[]
+---@param order "asc"|"desc"
+function M.sort(records, order)
+	local keys, last = {}, 0
+	for i, rec in ipairs(records) do
+		last = rec.time or last
+		keys[rec] = { last, i }
+	end
+	local asc = order == "asc"
+	table.sort(records, function(a, b)
+		local ka, kb = keys[a], keys[b]
+		local i = ka[1] ~= kb[1] and 1 or 2
+		if asc then
+			return ka[i] < kb[i]
+		end
+		return ka[i] > kb[i]
+	end)
 end
 
 return M

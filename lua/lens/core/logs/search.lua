@@ -166,27 +166,6 @@ local function filter_matches(rec, filter)
 	return hit
 end
 
----Sorts by time. Records without a time stick to the one before them, and equal times
----keep their order, so lines that belong together stay together.
----@param records LensRecord[]
----@param order "asc"|"desc"
-local function sort(records, order)
-	local keys, last = {}, 0
-	for i, rec in ipairs(records) do
-		last = rec.time or last
-		keys[rec] = { last, i }
-	end
-	local asc = order == "asc"
-	table.sort(records, function(a, b)
-		local ka, kb = keys[a], keys[b]
-		local i = ka[1] ~= kb[1] and 1 or 2
-		if asc then
-			return ka[i] < kb[i]
-		end
-		return ka[i] > kb[i]
-	end)
-end
-
 ---The records that match the query, filters and range of req, in their order.
 ---Records without a time pass the range.
 ---@param records LensRecord[]
@@ -230,7 +209,7 @@ function M.run(records, req)
 	if not matched then
 		return nil, err
 	end
-	sort(matched, req.sort)
+	record.sort(matched, req.sort)
 	local from = req.cursor or 0
 	local to = from + req.size
 	return {
