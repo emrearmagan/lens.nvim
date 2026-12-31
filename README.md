@@ -383,7 +383,7 @@ See [all highlight groups](https://github.com/emrearmagan/lens.nvim/blob/main/lu
 
 ## Commands
 
-- `:Lens` opens the first source, sorted by name
+- `:Lens` opens the source you used last, or the first one by name
 - `:Lens open <source>` opens a source on its first view
 - `:Lens close` closes Lens
 

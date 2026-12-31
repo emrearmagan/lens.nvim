@@ -5,6 +5,7 @@ local keymaps = require("lens.dashboard.keymaps")
 local results = require("lens.dashboard.render.results")
 local state = require("lens.dashboard.state")
 local statusline = require("lens.dashboard.statusline")
+local storage = require("lens.core.storage")
 local util = require("lens.ui.util")
 local window = require("lens.ui.window")
 
@@ -12,6 +13,7 @@ local M = {}
 
 local ns = vim.api.nvim_create_namespace("lens")
 local augroup = vim.api.nvim_create_augroup("lens.dashboard", { clear = true })
+local LAST_SOURCE = "last_source.json"
 
 ---@return boolean
 local function is_open()
@@ -89,15 +91,16 @@ end
 function M.show(source, view)
 	if source ~= state.source then
 		keymaps.bind(state.buf, source)
+		storage.write(LAST_SOURCE, source.name)
 	end
 	state.source = source
 	state.view = view or {}
 	controller.run()
 end
 
----@param name? string
+---@param name? string Defaults to the source you used last
 function M.open(name)
-	local source = config.sources[1]
+	local source = config.source(storage.read(LAST_SOURCE)) or config.sources[1]
 	if name then
 		source = config.source(name)
 		if not source then

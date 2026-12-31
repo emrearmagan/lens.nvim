@@ -40,8 +40,8 @@ CONTENTS                                                       *lens-contents*
 Search, read and follow logs from Elasticsearch, OpenSearch, Kibana,
 VictoriaLogs, Loki, Docker, files and commands without leaving your editor.
 
-Run |:Lens| to open the first source, sorted by name. `g?` shows the keys of
-the window you're in.
+Run |:Lens| to open the source you used last. `g?` shows the keys of the
+window you're in.
 
 ==============================================================================
 2. INSTALLATION                                            *lens-installation*
@@ -477,7 +477,7 @@ Rules apply to every column except `time`.
 10. COMMANDS                                                   *lens-commands*
 
 :Lens                                                                  *:Lens*
-:Lens                 Open the first source, sorted by name.
+:Lens                 Open the source you used last, or the first by name.
 :Lens open {source}   Open a source on its first view.
 :Lens close           Close Lens.
 
@@ -523,7 +523,7 @@ Set an action to `false` to disable it, or set it to a list to add aliases.
 >lua
   local lens = require("lens")
 
-  lens.open() -- the first source, sorted by name
+  lens.open() -- the source you used last, or the first by name
   lens.open("work") -- a source by name, on its first view
   lens.close()
   lens.register_provider(name, provider) -- see |lens-providers|
