@@ -1,7 +1,7 @@
 -- Finds what to color in log text: levels, times, HTTP errors, your rules and your search words.
 --
 -- Usage:
---   highlight.rules(query, language)   the built-in rules, then ui.highlights, then the words of a KQL search
+--   highlight.rules(query, language, field)   the built-in rules, then ui.highlights, then the KQL search words for that field
 --   highlight.spans(text, rules)       where the rules match, in rule order, so later ones win
 --
 -- Example:
@@ -12,21 +12,13 @@
 
 local config = require("lens.config")
 local kql = require("lens.core.languages.kql_parser")
+local search = require("lens.core.logs.search")
+local util = require("lens.core.util")
 
 local M = {}
 
 ---A Lua pattern, colored with a highlight group or a "#rrggbb" color.
 ---@alias LensHighlightRule { pattern: string, group?: string, color?: string }
-
----Turns text into a pattern that matches it in any case: "err" becomes "[Ee][Rr][Rr]".
----@param s string
----@return string
-local function caseless(s)
-	s = s:gsub("%W", "%%%0"):gsub("%a", function(c)
-		return "[" .. c:upper() .. c:lower() .. "]"
-	end)
-	return s
-end
 
 ---An HTTP status code standing on its own, like 503 in "status=503".
 ---@param first string first digit, like "5"
@@ -41,7 +33,7 @@ end
 ---@param group string
 ---@return LensHighlightRule
 local function level(word, group)
-	return { pattern = "%f[%a]" .. caseless(word) .. "%f[%A]", group = group }
+	return { pattern = "%f[%a]" .. util.caseless(word) .. "%f[%A]", group = group }
 end
 
 ---@type LensHighlightRule[]
@@ -61,10 +53,12 @@ local RULES = {
 	level("panic", "LensError"),
 }
 
----Plain words from a KQL search, like "timeout" in "timeout and level: error".
+---Patterns for the search words that match a field: plain words, like "timeout" in
+---"timeout and level: error", and the words given for that field.
 ---@param query string
+---@param field? string
 ---@return string[]
-local function search_words(query)
+local function search_patterns(query, field)
 	local out = {}
 	local function walk(n, negated)
 		if not n then
@@ -76,14 +70,8 @@ local function search_words(query)
 			end
 		elseif n.kind == "not" then
 			walk(n.item, not negated)
-		elseif n.kind == "match" and not n.field and not negated then
-			local words = n.phrase and { n.value } or vim.split(n.value, "%s+", { trimempty = true })
-			for _, word in ipairs(words) do
-				word = word:gsub("%*", "")
-				if #word >= 2 then
-					out[#out + 1] = word
-				end
-			end
+		elseif n.kind == "match" and (not n.field or n.field == field) and not negated then
+			vim.list_extend(out, search.patterns(n))
 		end
 	end
 	walk(kql.parse(query), false)
@@ -92,13 +80,14 @@ end
 
 ---@param query? string
 ---@param language? string
+---@param field? string
 ---@return LensHighlightRule[]
-function M.rules(query, language)
+function M.rules(query, language, field)
 	local out = vim.list_extend({}, RULES)
 	vim.list_extend(out, config.options.ui.highlights)
 	if language == "kql" and query then
-		for _, word in ipairs(search_words(query)) do
-			out[#out + 1] = { pattern = caseless(word), group = "LensMatch" }
+		for _, pattern in ipairs(search_patterns(query, field)) do
+			out[#out + 1] = { pattern = pattern, group = "LensMatch" }
 		end
 	end
 	return out

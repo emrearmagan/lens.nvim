@@ -10,6 +10,7 @@
 local kql = require("lens.core.languages.kql_parser")
 local record = require("lens.core.logs.record")
 local time = require("lens.core.logs.time")
+local util = require("lens.core.util")
 
 local M = {}
 
@@ -56,43 +57,18 @@ local function values_of(rec, field)
 	return out
 end
 
--- Whole words, so watch finds file-watch but not watching.
----@param word string
----@param wildcard boolean|nil
----@return string
-local function word_pattern(word, wildcard)
-	local pat = word:gsub("[%^%$%(%)%%%.%[%]%+%-%?%*]", "%%%0")
-	if wildcard then
-		pat = pat:gsub("%%%*", "%%S*")
-	end
-	if word:find("^[%w_]") then
-		pat = "%f[%w_]" .. pat
-	end
-	if word:find("[%w_]$") then
-		pat = pat .. "%f[^%w_]"
-	end
-	return pat
-end
-
 ---@param v any
 ---@param node LensQueryNode
 ---@return boolean
 local function value_matches(v, node)
-	local s = lower(v)
-	local want = node.value:lower()
-	if node.phrase then
-		local words = {}
-		for word in want:gmatch("[%w_]+") do
-			words[#words + 1] = word
-		end
-		return s:find("%f[%w_]" .. table.concat(words, "[^%w_]+") .. "%f[^%w_]") ~= nil
+	if type(v) == "number" and not node.phrase and tonumber(node.value) then
+		return v == tonumber(node.value)
 	end
-	if type(v) == "number" and tonumber(want) then
-		return v == tonumber(want)
-	end
+
 	-- Unquoted words match any of them.
-	for word in want:gmatch("%S+") do
-		if s:find(word_pattern(word, node.wildcard)) then
+	local s = record.tostring(v)
+	for _, pat in ipairs(M.patterns(node)) do
+		if s:find(pat) then
 			return true
 		end
 	end
@@ -262,6 +238,36 @@ function M.run(records, req)
 		total = #matched,
 		next = to < #matched and to or nil,
 	}
+end
+
+---Patterns for the text of a match node, in any case. Words match whole words, so watch finds
+---file-watch but not watching, and a * stands for more of the word. A phrase keeps its words in order.
+---@param node LensQueryNode
+---@return string[]
+function M.patterns(node)
+	if node.phrase then
+		local words = {}
+		for word in node.value:gmatch("[%w_]+") do
+			words[#words + 1] = util.caseless(word)
+		end
+		return { "%f[%w_]" .. table.concat(words, "[^%w_]+") .. "%f[^%w_]" }
+	end
+
+	local out = {}
+	for word in node.value:gmatch("%S+") do
+		local pat = util.caseless(word)
+		if node.wildcard then
+			pat = pat:gsub("%%%*", "[%%w_]*")
+		end
+		if word:find("^[%w_]") then
+			pat = "%f[%w_]" .. pat
+		end
+		if word:find("[%w_]$") then
+			pat = pat .. "%f[^%w_]"
+		end
+		out[#out + 1] = pat
+	end
+	return out
 end
 
 return M

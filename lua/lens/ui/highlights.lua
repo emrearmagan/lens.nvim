@@ -38,7 +38,7 @@ local function groups()
 		LensAccent = { fg = accent },
 		LensWarn = { fg = warn },
 		LensError = { fg = err },
-		LensMatch = { bold = true, underline = true },
+		LensMatch = { link = "Search" },
 		LensStrike = { fg = muted, strikethrough = true },
 		LensFooter = { fg = text, bg = footer },
 		LensFooterMuted = { fg = muted, bg = footer },

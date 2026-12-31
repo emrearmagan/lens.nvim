@@ -170,6 +170,15 @@ local function row_under_cursor()
 	return row
 end
 
+local function copy()
+	local row = row_under_cursor()
+	if row then
+		local text = row.value == nil and row.field or record.tostring(row.value)
+		ui.yank(text)
+		bar.notify("Copied " .. text, "success")
+	end
+end
+
 local function toggle()
 	local row = row_under_cursor()
 	if not row then
@@ -225,6 +234,7 @@ function M.open(parent, on_filter)
 		{ "ui.select", "Show the values", toggle },
 		{ "logs.include", "Filter for the field or value", util.partial(filter, false) },
 		{ "logs.exclude", "Filter out the field or value", util.partial(filter, true) },
+		{ "ui.copy", "Copy the field or value", copy },
 		{ "ui.help", "Show keys", help.show },
 		{ "ui.close", "Close", M.close },
 	})

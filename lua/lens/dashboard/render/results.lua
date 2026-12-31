@@ -163,14 +163,17 @@ local function logs(lines, hls, records, view, language, width)
 	lines[#lines + 1] = grid.header
 
 	local first = #lines + 1
-	local rules = highlight.rules(view.query, language.name)
+	local rules = {}
+	for i, name in ipairs(names) do
+		rules[i] = highlight.rules(view.query, language.name, name)
+	end
 	for r, line in ipairs(grid.lines) do
 		local n = #lines
 		for i, cell in ipairs(grid.cells[r]) do
 			if missing[r][i] or names[i] == "time" then
 				hls[#hls + 1] = { line = n, col = cell.from, end_col = cell.to, group = "LensMuted" }
 			else
-				for j, s in ipairs(highlight.spans(line:sub(cell.from + 1, cell.to), rules)) do
+				for j, s in ipairs(highlight.spans(line:sub(cell.from + 1, cell.to), rules[i])) do
 					-- Later spans win where they overlap.
 					hls[#hls + 1] = {
 						line = n,

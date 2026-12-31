@@ -1,9 +1,9 @@
 local config = require("lens.config")
 local highlight = require("lens.core.logs.highlight")
 
-local function groups(text, query, language)
+local function groups(text, query, language, field)
 	local out = {}
-	for _, s in ipairs(highlight.spans(text, highlight.rules(query, language))) do
+	for _, s in ipairs(highlight.spans(text, highlight.rules(query, language, field))) do
 		out[#out + 1] = text:sub(s.from + 1, s.to) .. "=" .. (s.group or s.color)
 	end
 	return out
@@ -14,9 +14,13 @@ describe("highlight", function()
 		assert.are.same({ "debug=LensMuted", "ERROR=LensError" }, groups("debug: ERROR in errors.go"))
 	end)
 
-	it("colors plain search words, not fields or negated ones", function()
+	it("colors search words as whole words, not other fields or negated ones", function()
 		local query = "timeout and level: error and not retry"
 		assert.are.same({ "Timeout=LensMatch" }, groups("Timeout, retry later", query, "kql"))
+		assert.are.same({ "watch=LensMatch" }, groups("watching the watch", "watch", "kql"))
+		assert.are.same({ "watching=LensMatch", "watch=LensMatch" }, groups("watching the watch", "watch*", "kql"))
+		assert.are.same({ "succeeded=LensMatch" }, groups("succeeded", "message: succee*", "kql", "message"))
+		assert.are.same({}, groups("succeeded", "message: succee*", "kql", "host"))
 		assert.are.same({}, groups("timeout", "timeout", "lucene"))
 	end)
 

@@ -49,4 +49,14 @@ function M.quote(s)
 	return '"' .. s:gsub("\\", "\\\\"):gsub('"', '\\"') .. '"'
 end
 
+---Turns text into a pattern that matches it in any case: "err" becomes "[Ee][Rr][Rr]".
+---@param s string
+---@return string
+function M.caseless(s)
+	s = s:gsub("%W", "%%%0"):gsub("%a", function(c)
+		return "[" .. c:upper() .. c:lower() .. "]"
+	end)
+	return s
+end
+
 return M
