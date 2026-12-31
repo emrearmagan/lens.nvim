@@ -71,7 +71,7 @@ local function filters(lines, hls, list, width)
 	local n = #lines
 	local line = ""
 	for i, f in ipairs(list) do
-		local chip, key = M.filter_label(f, FILTER_VALUE)
+		local chip = M.filter_label(f, FILTER_VALUE)
 		local left = #list - i
 		local more = left > 0 and ("   " .. left .. " more") or ""
 		if util.width(line) + 3 + util.width(chip) + util.width(more) > width then
@@ -81,7 +81,8 @@ local function filters(lines, hls, list, width)
 			break
 		end
 
-		hls[#hls + 1] = { line = n, col = #line + 3, end_col = #line + 3 + #key, group = "LensMuted" }
+		local value = #line + 3 + #f.field + 2
+		hls[#hls + 1] = { line = n, col = value, end_col = #line + 3 + #chip, group = highlights.filter(f) }
 		line = line .. "   " .. chip
 	end
 	lines[n + 1] = line
@@ -189,15 +190,13 @@ end
 
 ---@param filter LensFilter
 ---@param max? integer
----@return string label
----@return string key
+---@return string
 function M.filter_label(filter, max)
-	local key = (filter.negate and icons.exclude or icons.include) .. filter.field .. ": "
 	local value = filter.value == nil and "*" or util.oneline(record.tostring(filter.value))
 	if max then
 		value = util.truncate(value, max)
 	end
-	return key .. value, key
+	return filter.field .. ": " .. value
 end
 
 ---@param opts { view: LensViewConfig, language: LensLanguage, range: string, result: LensResult|string|nil, width: integer }

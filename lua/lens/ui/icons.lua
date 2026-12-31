@@ -3,8 +3,6 @@ return {
 	dot = "●",
 	error = "✗",
 	clock = "◷",
-	include = "+",
-	exclude = "−",
 	collapsed = "▸",
 	expanded = "▾",
 	ascending = "↑",

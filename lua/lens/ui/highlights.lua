@@ -61,6 +61,12 @@ function M.color(hex)
 	return name
 end
 
+---@param filter LensFilter
+---@return string
+function M.filter(filter)
+	return filter.negate and "LensStrike" or "LensAccent"
+end
+
 function M.setup()
 	for name, opts in pairs(groups()) do
 		opts.default = true

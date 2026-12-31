@@ -1,6 +1,7 @@
 local bar = require("lens.ui.statusline")
 local config = require("lens.config")
 local help = require("lens.ui.help")
+local highlights = require("lens.ui.highlights")
 local icons = require("lens.ui.icons")
 local record = require("lens.core.logs.record")
 local ui = require("lens.ui.util")
@@ -21,12 +22,6 @@ local MAX_LABEL = 16
 ---@field open table<string, boolean>
 ---@field rows table<integer, { field: string, value?: any }>
 local state = { records = {}, columns = {}, filters = {}, open = {}, rows = {} }
-
----@param filter LensFilter
----@return string
-local function group(filter)
-	return filter.negate and "LensStrike" or "LensAccent"
-end
 
 ---@param name string
 ---@return boolean
@@ -107,7 +102,7 @@ local function value_lines(lines, hls, name, width)
 		local n = #lines
 		local label = ui.truncate(ui.oneline(v.label), label_width)
 		if v.filter then
-			hls[#hls + 1] = { line = n, col = 3, end_col = 3 + #label, group = group(v.filter) }
+			hls[#hls + 1] = { line = n, col = 3, end_col = 3 + #label, group = highlights.filter(v.filter) }
 		end
 
 		local line = "   " .. label
@@ -149,7 +144,8 @@ local function draw()
 		hls[#hls + 1] = { line = #lines, col = 1, end_col = 1 + #icon, group = "LensMuted" }
 		for _, f in ipairs(state.filters) do
 			if f.field == name and f.value == nil then
-				hls[#hls + 1] = { line = #lines, col = #prefix, end_col = #prefix + #name, group = group(f) }
+				hls[#hls + 1] =
+					{ line = #lines, col = #prefix, end_col = #prefix + #name, group = highlights.filter(f) }
 			end
 		end
 		lines[#lines + 1] = prefix .. name

@@ -62,18 +62,16 @@ local function fields(rec)
 	width = math.min(width, MAX_KEY)
 
 	local lines = { " " .. ui.pad("Field", width) .. "   Value", "" }
-	local hls = { { line = 0, col = 0, end_col = #lines[1], group = "LensMuted" } }
 	local at = {}
 	for _, row in ipairs(list) do
 		for i, part in ipairs(vim.split(row.text, "\n", { plain = true })) do
 			local prefix = " " .. ui.pad(i == 1 and row.label or "", width) .. "   "
-			hls[#hls + 1] = { line = #lines, col = 0, end_col = #prefix, group = "LensMuted" }
 			lines[#lines + 1] = prefix .. part:gsub("\t", "  "):gsub("[%z\1-\8\11-\31\127]", "")
 			at[#lines] = row
 		end
 	end
 
-	return { lines = lines, hls = hls, breakindent = "column:" .. (width + 4), rows = at }
+	return { lines = lines, hls = {}, breakindent = "column:" .. (width + 4), rows = at }
 end
 
 ---@param rec LensRecord

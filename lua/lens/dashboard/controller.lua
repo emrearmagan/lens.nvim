@@ -34,6 +34,13 @@ local function follow(id)
 	end, FOLLOW_MS)
 end
 
+-- Pickers have no colors, so excluded filters need the word.
+---@param filter LensFilter
+---@return string
+local function filter_text(filter)
+	return (filter.negate and "NOT " or "") .. results.filter_label(filter)
+end
+
 ---@param page integer
 ---@param quiet? boolean
 local function fetch(page, quiet)
@@ -244,7 +251,7 @@ function M.pick_history()
 	for _, entry in ipairs(entries) do
 		local parts = { entry.query ~= "" and entry.query or nil }
 		for _, f in ipairs(entry.filters or {}) do
-			parts[#parts + 1] = results.filter_label(f)
+			parts[#parts + 1] = filter_text(f)
 		end
 		labels[entry] = table.concat(parts, "   ")
 		width = math.max(width, ui.width(labels[entry]))
@@ -340,7 +347,7 @@ function M.pick_filter()
 
 	local items = { "Clear all" }
 	for _, f in ipairs(filters) do
-		items[#items + 1] = results.filter_label(f)
+		items[#items + 1] = filter_text(f)
 	end
 
 	vim.ui.select(items, { prompt = "Remove filter" }, function(_, i)
