@@ -162,10 +162,12 @@ local function search_body(source, req)
 	end
 
 	return {
-		size = req.size,
-		from = req.cursor or 0,
+		-- One extra hit tells whether there is a next page.
+		size = req.size + 1,
+		search_after = req.cursor,
 		track_total_hits = true,
-		sort = { { [field] = { order = req.sort, unmapped_type = "boolean" } } },
+		-- _doc breaks ties, so logs with the same time are not skipped or shown twice between pages.
+		sort = { { [field] = { order = req.sort, unmapped_type = "boolean" } }, { _doc = req.sort } },
 		query = { bool = { must = clause and { clause } or {}, filter = filter, must_not = must_not } },
 	}
 end
@@ -265,15 +267,11 @@ function M.search(source, req, on_done)
 			return on_done(rerr)
 		end
 
+		local hits = data.hits.hits
 		local records = {}
-		for _, hit in ipairs(data.hits.hits) do
-			records[#records + 1] = to_record(source, hit)
+		for i = 1, math.min(#hits, req.size) do
+			records[i] = to_record(source, hits[i])
 		end
-
-		local total = (data.hits.total or {}).value
-		local from = req.cursor or 0
-		local nxt = from + #records
-		local more = #records >= req.size and (total == nil or nxt < total)
 
 		local warning
 		local shards = data._shards
@@ -283,8 +281,8 @@ function M.search(source, req, on_done)
 
 		on_done(nil, {
 			records = transformers.run(records, source.transform, source),
-			total = total,
-			next = more and nxt or nil,
+			total = (data.hits.total or {}).value,
+			next = #hits > req.size and hits[req.size].sort or nil,
 			warning = warning,
 		})
 	end)

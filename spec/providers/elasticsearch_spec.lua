@@ -14,6 +14,7 @@ local function es_hits(n, total)
 		hits[i] = {
 			_id = "doc-" .. i,
 			_index = "logs-app",
+			sort = { 1767000000000 - i, i },
 			_source = {
 				["@timestamp"] = string.format("2026-12-28T10:00:%02dZ", 60 - i),
 				log = { level = i == 1 and "error" or "info" },
@@ -51,12 +52,13 @@ describe("elasticsearch", function()
 
 	it("reads hits, totals and the next page", function()
 		serve(function()
-			return 200, es_hits(10, 300)
+			return 200, es_hits(11, 300)
 		end)
-		local err, res = search("elasticsearch", source, { cursor = 20 })
+		local err, res = search("elasticsearch", source, { cursor = { 1767000000020, 20 } })
 		assert.are.equal(nil, err)
 		assert.are.equal("http://es:9200/logs-*/_search?ignore_unavailable=true", last().url)
-		assert.are.equal(20, last().json.from)
+		assert.are.same({ 1767000000020, 20 }, last().json.search_after)
+		assert.are.equal(11, last().json.size)
 		assert.is_true(last().json.track_total_hits)
 		assert.are.equal(10, #res.records)
 		assert.are.equal("doc-1", res.records[1].id)
@@ -64,11 +66,13 @@ describe("elasticsearch", function()
 		assert.are.equal("logs-app", res.records[1].fields._index)
 		assert.is_truthy(res.records[1].time > res.records[2].time)
 		assert.are.equal(300, res.total)
-		assert.are.equal(30, res.next)
+		assert.are.same({ 1766999999990, 10 }, res.next)
 		serve(function()
-			return 200, es_hits(3, 3)
+			return 200, es_hits(10, 10)
 		end)
 		local _, short = search("elasticsearch", source)
+		assert.are.equal(nil, last().json.search_after)
+		assert.are.equal(10, #short.records)
 		assert.are.equal(nil, short.next)
 	end)
 
