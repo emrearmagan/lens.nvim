@@ -80,6 +80,7 @@ function M.render()
 		vim.api.nvim_win_set_cursor(state.win, { out.first, 0 })
 	end
 	controller.refresh_inspector()
+	controller.refresh_fields()
 	statusline.refresh()
 end
 

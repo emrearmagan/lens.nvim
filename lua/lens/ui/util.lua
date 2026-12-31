@@ -49,6 +49,13 @@ function M.pad(s, width)
 	return s .. string.rep(" ", width - w)
 end
 
+---@param percent number
+---@param width integer
+---@return string
+function M.bar(percent, width)
+	return string.rep("-", math.max(1, math.floor(percent / 100 * width + 0.5)))
+end
+
 ---@param n integer
 ---@return string
 function M.number(n)

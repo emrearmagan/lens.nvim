@@ -5,4 +5,6 @@ return {
 	clock = "◷",
 	include = "+",
 	exclude = "−",
+	collapsed = "▸",
+	expanded = "▾",
 }

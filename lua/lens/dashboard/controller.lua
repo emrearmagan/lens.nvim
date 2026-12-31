@@ -1,10 +1,12 @@
 local config = require("lens.config")
+local fields = require("lens.dashboard.panel.fields")
 local history = require("lens.core.storage.history")
 local icons = require("lens.ui.icons")
 local inspector = require("lens.dashboard.panel.inspector")
 local prompt = require("lens.ui.prompt")
 local providers = require("lens.providers")
 local query = require("lens.completion.query")
+local record = require("lens.core.logs.record")
 local results = require("lens.dashboard.render.results")
 local state = require("lens.dashboard.state")
 local statusline = require("lens.ui.statusline")
@@ -273,6 +275,23 @@ function M.pick_filter()
 			search({ filters = rest })
 		end
 	end)
+end
+
+function M.refresh_fields()
+	if fields.is_open() then
+		local result = state.result
+		local records = type(result) == "table" and result.records or {}
+		fields.show(records, state.view.columns or record.columns(records), state.view.filters or {})
+	end
+end
+
+function M.toggle_fields()
+	if fields.is_open() then
+		return fields.close()
+	end
+
+	require("lens.dashboard.statusline").attach(fields.open(state.win))
+	M.refresh_fields()
 end
 
 function M.refresh_inspector()
