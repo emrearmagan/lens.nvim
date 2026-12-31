@@ -11,6 +11,7 @@ local LEVELS = { warn = vim.log.levels.WARN, error = vim.log.levels.ERROR }
 ---@class LensStatuslineOptions
 ---@field render fun(win: integer): (string, string)
 ---@field busy? fun(): boolean
+---@field on_tick? fun()
 
 ---@class LensStatusline
 ---@field options LensStatuslineOptions
@@ -134,6 +135,8 @@ function Statusline:refresh()
 				self.timer:stop()
 				self.timer:close()
 				self.timer = nil
+			elseif self.options.on_tick then
+				self.options.on_tick()
 			end
 			vim.cmd("redrawstatus!")
 		end)
@@ -169,9 +172,15 @@ function M.render(id)
 	local win = tonumber(vim.g.statusline_winid) or vim.api.nvim_get_current_win()
 	local left, right = s.options.render(win)
 
+	local front = {}
+	if s.options.busy and s.options.busy() then
+		front[#front + 1] = { M.spinner() .. " loading", "LensFooterActive" }
+	end
 	if s.notice.text ~= "" then
-		local notice = M.format({ { s.notice.text, s.notice.group } })
-		right = right == "" and notice or (notice .. "   " .. right)
+		front[#front + 1] = { s.notice.text, s.notice.group }
+	end
+	if #front > 0 then
+		right = right == "" and M.format(front) or (M.format(front) .. "   " .. right)
 	end
 
 	return "%#LensFooterMuted# " .. left .. "%=" .. right .. " "

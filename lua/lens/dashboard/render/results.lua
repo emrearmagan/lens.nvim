@@ -1,3 +1,4 @@
+local bar = require("lens.ui.statusline")
 local config = require("lens.config")
 local highlight = require("lens.core.logs.highlight")
 local highlights = require("lens.ui.highlights")
@@ -114,7 +115,8 @@ local function status(lines, hls, result, width)
 	elseif result then
 		add("  No results", "LensMuted")
 	else
-		add("  Searching", "LensMuted")
+		local text = bar.spinner() .. " Searching..."
+		add(string.rep(" ", math.floor((width - util.width(text)) / 2)) .. text)
 	end
 end
 
@@ -157,7 +159,6 @@ local function logs(lines, hls, records, view, language, width)
 	end
 
 	local grid = tbl.render(columns, texts, width)
-	hls[#hls + 1] = { line = #lines, col = 0, end_col = #grid.header, group = "LensMuted" }
 	lines[#lines + 1] = grid.header
 
 	local first = #lines + 1

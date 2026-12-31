@@ -50,9 +50,7 @@ local function render()
 			or { icons.dot .. " Paused", "LensFooter" }
 	end
 	local result = state.result
-	if not result then
-		right[#right + 1] = { bar.spinner() .. " searching", "LensFooterActive" }
-	elseif type(result) == "table" then
+	if type(result) == "table" then
 		if result.warning then
 			right[#right + 1] = { result.warning, "LensFooterWarn" }
 		end
@@ -78,6 +76,9 @@ local statusline = bar.new({
 	render = render,
 	busy = function()
 		return state.source ~= nil and state.result == nil
+	end,
+	on_tick = function()
+		require("lens.dashboard").render()
 	end,
 })
 
