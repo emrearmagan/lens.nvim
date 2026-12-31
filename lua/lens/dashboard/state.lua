@@ -10,10 +10,12 @@
 ---@field cursors table<integer, any>
 ---@field search_id integer
 ---@field first integer|nil
+---@field following boolean
 local M = {
 	page = 1,
 	cursors = {},
 	search_id = 0,
+	following = false,
 }
 
 function M.reset()
@@ -22,6 +24,7 @@ function M.reset()
 	M.buf = nil
 	M.source = nil
 	M.view = nil
+	M.following = false
 end
 
 return M

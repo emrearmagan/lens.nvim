@@ -16,6 +16,7 @@ local KEYS = {
 	{ "ui.previous_page", "Previous page", controller.previous_page },
 	{ "ui.first_page", "First page", controller.first_page },
 	{ "ui.refresh_view", "Run the search again", controller.run },
+	{ "logs.follow", "Follow new logs", controller.toggle_follow },
 	{ "logs.source", "Switch source", controller.pick_source },
 	{ "ui.next_view", "Next view", util.partial(controller.cycle_view, 1) },
 	{ "ui.previous_view", "Previous view", util.partial(controller.cycle_view, -1) },

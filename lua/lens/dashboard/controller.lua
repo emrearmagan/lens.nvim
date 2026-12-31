@@ -17,14 +17,33 @@ local util = require("lens.core.util")
 local M = {}
 
 local RANGES = { "5m", "15m", "30m", "1h", "4h", "12h", "24h", "7d", "30d", "all" }
+local FOLLOW_MS = 2000
+
+---@param id integer
+local function follow(id)
+	vim.defer_fn(function()
+		if id ~= state.search_id or not state.following then
+			return
+		end
+
+		if M.at_newest() then
+			M.run(true)
+		else
+			follow(id)
+		end
+	end, FOLLOW_MS)
+end
 
 ---@param page integer
-local function fetch(page)
+---@param quiet? boolean
+local function fetch(page, quiet)
 	state.search_id = state.search_id + 1
 	state.page = page
-	state.result = nil
+	if not quiet then
+		state.result = nil
+	end
 	local id = state.search_id
-	local typed = page == 1 and not state.view.name
+	local typed = page == 1 and not state.view.name and not quiet
 	local name = state.source.name
 	local req = vim.tbl_extend("force", state.request, { cursor = state.cursors[page] })
 	providers.get(state.source.type).search(state.source, req, function(err, result)
@@ -40,10 +59,15 @@ local function fetch(page)
 				})
 			end
 			require("lens.dashboard").render()
+			if state.following then
+				follow(id)
+			end
 		end
 	end)
 
-	require("lens.dashboard").render()
+	if not quiet then
+		require("lens.dashboard").render()
+	end
 end
 
 ---@return LensRecord|nil
@@ -100,7 +124,8 @@ function M.range()
 	return state.view.range or state.source.range or config.options.range
 end
 
-function M.run()
+---@param quiet? boolean
+function M.run(quiet)
 	local range, err = time.resolve(M.range())
 	if not range then
 		state.search_id = state.search_id + 1
@@ -117,7 +142,23 @@ function M.run()
 		size = config.options.page_size,
 		target = state.view.target,
 	}
-	fetch(1)
+	fetch(1, quiet)
+end
+
+---@return boolean
+function M.at_newest()
+	return state.page == 1 and (not state.first or vim.api.nvim_win_get_cursor(state.win)[1] <= state.first)
+end
+
+function M.toggle_follow()
+	state.following = not state.following
+	if state.following then
+		if state.first then
+			vim.api.nvim_win_set_cursor(state.win, { state.first, 0 })
+		end
+		M.run(true)
+	end
+	require("lens.dashboard.statusline").refresh()
 end
 
 function M.next_page()

@@ -1,5 +1,7 @@
 local bar = require("lens.ui.statusline")
 local config = require("lens.config")
+local controller = require("lens.dashboard.controller")
+local icons = require("lens.ui.icons")
 local state = require("lens.dashboard.state")
 local util = require("lens.ui.util")
 
@@ -43,6 +45,10 @@ local function render()
 	end
 
 	local right = {}
+	if state.following then
+		right[#right + 1] = controller.at_newest() and { icons.dot .. " Live", "LensFooterSuccess" }
+			or { icons.dot .. " Paused", "LensFooter" }
+	end
 	local result = state.result
 	if not result then
 		right[#right + 1] = { bar.spinner() .. " searching", "LensFooterActive" }
