@@ -37,8 +37,9 @@ local function logs_cmd(source, container, opts)
 	if source.path then
 		if opts.follow then
 			-- Killing `docker exec` leaves tail running in the container, but it closes stdin,
-			-- so `read` returns and kills it. This also works when Neovim crashes.
-			local script = string.format('tail -n %s -F "$1" & read _; kill $!', tail)
+			-- so `read` returns and kills it. This also works when Neovim crashes. `wait` reaps it,
+			-- since PID 1 in the container may not.
+			local script = string.format('tail -n %s -F "$1" & read _; kill $!; wait', tail)
 			return { "docker", "exec", "-i", container, "sh", "-c", script, "sh", source.path }
 		end
 		return { "docker", "exec", container, "tail", "-n", tail, source.path }
