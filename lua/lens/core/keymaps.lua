@@ -43,6 +43,7 @@ local config = require("lens.config")
 ---@field sort? LensKeymapValue
 ---@field follow? LensKeymapValue
 ---@field trace? LensKeymapValue
+---@field surrounding? LensKeymapValue
 ---@field history? LensKeymapValue
 
 ---@class LensKeymapsConfig
@@ -75,6 +76,7 @@ local config = require("lens.config")
 ---| "logs.sort"
 ---| "logs.follow"
 ---| "logs.trace"
+---| "logs.surrounding"
 ---| "logs.history"
 
 local M = {}

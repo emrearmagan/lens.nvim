@@ -18,6 +18,8 @@ local M = {}
 
 local RANGES = { "5m", "15m", "30m", "1h", "4h", "12h", "24h", "7d", "30d", "all" }
 local FOLLOW_MS = 2000
+-- How far surrounding logs are looked for, each way.
+local SURROUNDING_MS = 60 * 60 * 1000
 
 local function stop_stream()
 	if state.stream then
@@ -95,10 +97,75 @@ local function filter_text(filter)
 	return (filter.negate and "NOT " or "") .. results.filter_label(filter)
 end
 
+---@param records LensRecord[]
+---@param anchor { time: integer, fields: table<string, any> }
+local function focus(records, anchor)
+	for i, rec in ipairs(records) do
+		if rec.time == anchor.time and vim.deep_equal(rec.fields, anchor.fields) then
+			return vim.api.nvim_win_set_cursor(state.win, { state.first + i - 1, 0 })
+		end
+	end
+end
+
+---Logs just before and after the anchor, oldest first, half a page each way.
+---@param req LensRequest
+---@param anchor { time: integer, fields: table<string, any> }
+---@param on_done fun(err: string|nil, result: LensResult|nil)
+local function search_around(req, anchor, on_done)
+	local provider = providers.get(state.source.type) --[[@as LensProvider]]
+	local size = math.floor(req.size / 2)
+	local function side(from, to, sort)
+		local side_req = vim.tbl_extend("force", req, { range = { from = from, to = to }, sort = sort, size = size })
+		return function(done)
+			return provider.search(state.source, side_req, done)
+		end
+	end
+
+	-- A log's time is cut to the millisecond, so the log itself can be up to 1ms later.
+	local at = anchor.time + 1
+	state.requests.all({ side(req.range.from, at, "desc"), side(at, req.range.to, "asc") }, function(err, sides)
+		if not sides then
+			return on_done(err)
+		end
+
+		-- Both sides can find the logs at `at`, and logs without a time pass any range.
+		local older = sides[1]
+		local newer = sides[2]
+		local records = {}
+		for i = #older.records, 1, -1 do
+			local rec = older.records[i]
+			if rec.time and rec.time < at then
+				records[#records + 1] = rec
+			end
+		end
+		for _, rec in ipairs(newer.records) do
+			if rec.time then
+				records[#records + 1] = rec
+			end
+		end
+		on_done(nil, { records = records, warning = older.warning or newer.warning })
+		focus(records, anchor)
+	end)
+end
+
+---Sends the search, or the two around the anchor while its view is shown.
+---@param req LensRequest
+---@param on_done fun(err: string|nil, result: LensResult|nil)
+local function send(req, on_done)
+	local anchor = state.anchor
+	if anchor and anchor.view == state.view then
+		return search_around(req, anchor, on_done)
+	end
+	state.requests.run(function(done)
+		return providers.get(state.source.type).search(state.source, req, done)
+	end, on_done)
+end
+
 ---@param page integer
 ---@param quiet? boolean
 local function fetch(page, quiet)
 	stop_stream()
+	state.requests.cancel()
 	state.search_id = state.search_id + 1
 	state.page = page
 	if not quiet then
@@ -108,22 +175,20 @@ local function fetch(page, quiet)
 	local typed = page == 1 and not state.view.name and not quiet
 	local name = state.source.name
 	local req = vim.tbl_extend("force", state.request, { cursor = state.cursors[page] })
-	providers.get(state.source.type).search(state.source, req, function(err, result)
-		if id == state.search_id then
-			state.result = result or err
-			if typed then
-				history.add({
-					query = req.query,
-					source = name,
-					language = req.language,
-					filters = req.filters,
-					total = result and result.total,
-				})
-			end
-			require("lens.dashboard").render()
-			if state.following then
-				follow(id)
-			end
+	send(req, function(err, result)
+		state.result = result or err
+		if typed then
+			history.add({
+				query = req.query,
+				source = name,
+				language = req.language,
+				filters = req.filters,
+				total = result and result.total,
+			})
+		end
+		require("lens.dashboard").render()
+		if state.following then
+			follow(id)
 		end
 	end)
 
@@ -201,6 +266,7 @@ function M.run(quiet)
 	local now = current()
 	local range, err = time.resolve(now.range)
 	if not range then
+		state.requests.cancel()
 		state.search_id = state.search_id + 1
 		state.page, state.result = 1, err
 		return require("lens.dashboard").render()
@@ -246,6 +312,27 @@ function M.trace()
 		end
 	end
 	statusline.notify("No trace or request id on this log")
+end
+
+function M.surrounding()
+	local rec = under_cursor()
+	if not rec then
+		return
+	elseif not rec.time then
+		return statusline.notify("This log has no time")
+	end
+
+	local view = vim.tbl_extend("force", vim.deepcopy(state.view), {
+		query = "",
+		filters = rec.stream or {},
+		range = time.iso(rec.time - SURROUNDING_MS) .. ".." .. time.iso(rec.time + SURROUNDING_MS),
+		sort = "asc",
+	})
+	view.name = nil
+	view.key = nil
+	state.following = false
+	state.anchor = { view = view, time = rec.time, fields = rec.fields }
+	M.switch_view(view)
 end
 
 function M.next_page()

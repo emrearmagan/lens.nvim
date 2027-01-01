@@ -103,7 +103,6 @@ require("lens").setup({})
     "trace.id", "trace_id", "traceId", "transaction.id",
     "request.id", "request_id", "requestId", "correlation_id", "correlationId",
   },
-
   ui = {
     time_format = "%Y-%m-%d %H:%M:%S.%L", -- strftime, %L is milliseconds
     highlights = {}, -- see Highlights below
@@ -475,6 +474,7 @@ keymaps = {
     sort = "S", -- newest or oldest first
     follow = "F", -- new logs as they come. Docker, files and commands stream them, the rest search every 2s
     trace = "T", -- logs with the same trace or request id
+    surrounding = "C", -- logs just before and after this one, from the same stream in VictoriaLogs and Loki
     history = "gh", -- recent searches
   },
 }

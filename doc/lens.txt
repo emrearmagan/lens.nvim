@@ -98,7 +98,6 @@ Run `:checkhealth lens` after setup.
       "trace.id", "trace_id", "traceId", "transaction.id",
       "request.id", "request_id", "requestId", "correlation_id", "correlationId",
     },
-
     ui = {
       time_format = "%Y-%m-%d %H:%M:%S.%L", -- strftime, %L is milliseconds
       highlights = {}, -- see |lens-highlight-rules|
@@ -382,6 +381,14 @@ TRACE                                                             *lens-trace*
 `correlation_fields` entry the log has, oldest first. It clears the query
 and filters and keeps the time range.
 
+SURROUNDING LOGS                                            *lens-surrounding*
+
+`C` on a log shows the logs just before and after it, oldest first, with the
+cursor on that log. VictoriaLogs and Loki keep to the log's stream, except
+Loki over MCP. Other sources show everything in the same index, container or
+file. The query and filters are cleared, and the search looks up to an hour
+each way. `C` on the top or bottom log goes further back or forward.
+
 ==============================================================================
 6. PARSING                                                      *lens-parsers*
 
@@ -587,6 +594,7 @@ Set an action to `false` to disable it, or set it to a list to add aliases.
         sort = "S", -- newest or oldest first
         follow = "F", -- new logs as they come. Docker, files and commands stream them, the rest search every 2s
         trace = "T", -- logs with the same trace or request id
+        surrounding = "C", -- logs just before and after this one, from the same stream in VictoriaLogs and Loki
         history = "gh", -- recent searches
       },
     },

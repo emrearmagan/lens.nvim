@@ -95,6 +95,7 @@ M.defaults = {
 			sort = "S",
 			follow = "F",
 			trace = "T",
+			surrounding = "C",
 			history = "gh",
 		},
 	},
