@@ -6,7 +6,7 @@ local M = {}
 
 ---@type LensHelpItem[]
 local KEYS = {
-	{ "ui.select", "Show the log", controller.toggle_inspector },
+	{ "ui.select", "Show the log or zoom into the bars", controller.select, { "n", "x" } },
 	{ "ui.copy_record", "Copy the log", controller.copy_log },
 	{ "logs.toggle_fields", "Show fields", controller.toggle_fields },
 	{ "ui.search", "Edit the query", controller.edit_query },
@@ -20,6 +20,7 @@ local KEYS = {
 	{ "logs.follow", "Follow new logs", controller.toggle_follow },
 	{ "logs.sort", "Oldest or newest first", controller.toggle_sort },
 	{ "logs.trace", "Logs of the same request", controller.trace },
+	{ "logs.surrounding", "Logs around this one", controller.surrounding },
 	{ "logs.source", "Switch source", controller.pick_source },
 	{ "logs.target", "Pick an index, container or file", controller.pick_target },
 	{ "ui.next_view", "Next view", util.partial(controller.cycle_view, 1) },

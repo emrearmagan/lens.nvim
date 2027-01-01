@@ -64,6 +64,7 @@ M.defaults = {
 		highlights = {},
 		fields = { open = false, width = 0.2 },
 		inspector = { open = false, width = 0.4 },
+		histogram = true,
 	},
 	---@type LensKeymapsConfig
 	keymaps = {
@@ -95,6 +96,7 @@ M.defaults = {
 			sort = "S",
 			follow = "F",
 			trace = "T",
+			surrounding = "C",
 			history = "gh",
 		},
 	},
@@ -145,6 +147,9 @@ function M.source(name)
 		if s.name == name then
 			return s
 		end
+	end
+	if name == "demo" then
+		return require("lens.demo").source()
 	end
 end
 

@@ -123,6 +123,30 @@ describe("loki", function()
 		end
 	end)
 
+	it("keeps the stream apart from its metadata", function()
+		serve(function()
+			local meta = { structuredMetadata = { detected_level = "info" } }
+			return 200,
+				{
+					status = "success",
+					data = {
+						resultType = "streams",
+						encodingFlags = { "categorize-labels" },
+						result = {
+							{
+								stream = { job = "app", app = "api" },
+								values = { { entries[1].ts, entries[1].line, meta } },
+							},
+						},
+					},
+				}
+		end)
+		local _, res = search("loki", source, {})
+		assert.are.equal("info", res.records[1].fields.detected_level)
+		assert.are.same({ { field = "app", value = "api" }, { field = "job", value = "app" } }, res.records[1].stream)
+		assert.are.equal("categorize-labels", last().headers["X-Loki-Response-Encoding-Flags"])
+	end)
+
 	it("searches and lists labels through mcp-grafana", function()
 		local mcp = require("lens.providers.mcp")
 		local real_call, calls = mcp.call, {}
@@ -162,5 +186,20 @@ describe("loki", function()
 		assert.are.equal("list_loki_label_names", calls[2].name)
 		assert.are.equal("job", known[2].name)
 		mcp.call = real_call
+	end)
+
+	it("counts logs per step with count_over_time", function()
+		serve(function()
+			local values = { { 1767000060, "3" }, { 1767000120, "5" } }
+			return 200,
+				{ status = "success", data = { resultType = "matrix", result = { { metric = {}, values = values } } } }
+		end)
+		local range = { from = 1767000000000, to = 1767000120000 }
+		local histogram = require("lens.providers").get("loki").histogram
+		local err, buckets = support.call(histogram, source, support.req({ range = range }), 60000)
+		assert.is_nil(err)
+		assert.are.equal('sum(count_over_time({job=~".+"} [60s]))', last().query.query)
+		assert.are.equal(60, last().query.step)
+		assert.are.same({ { time = 1767000000000, count = 3 }, { time = 1767000060000, count = 5 } }, buckets)
 	end)
 end)

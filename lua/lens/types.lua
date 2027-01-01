@@ -5,6 +5,7 @@
 ---@field time integer|nil Unix time in ms
 ---@field fields LensFields
 ---@field raw any The original line or document
+---@field stream? LensFilter[] The log's own stream, for the logs around it
 
 ---@class LensFilter
 ---@field field string
@@ -24,6 +25,10 @@
 ---@field size integer
 ---@field cursor any nil on the first page
 ---@field target string|nil Index, container or file
+
+---@class LensBucket
+---@field time integer Start of the bucket, Unix time in ms
+---@field count integer
 
 ---@class LensResult
 ---@field records LensRecord[]

@@ -59,6 +59,7 @@ local function to_records(lines, source, path, many)
 		local name = vim.fn.fnamemodify(path, ":t")
 		for _, rec in ipairs(records) do
 			rec.fields.file = name
+			rec.stream = { { field = "file", value = name } }
 		end
 	end
 	return transformers.run(records, source.transform, source)
@@ -81,9 +82,9 @@ end
 
 ---@param source LensFileSource
 ---@param req LensRequest
----@param on_done fun(err: string|nil, result: LensResult|nil)
+---@param on_done fun(err: string|nil, records: LensRecord[]|nil)
 ---@return fun()|nil cancel
-function M.search(source, req, on_done)
+local function read(source, req, on_done)
 	local files = req.target and { req.target } or list_files(source)
 	if #files == 0 then
 		vim.schedule(function()
@@ -109,8 +110,7 @@ function M.search(source, req, on_done)
 			vim.list_extend(all, to_records(util.lines(stdout, max), source, path, #files > 1))
 			pending = pending - 1
 			if pending == 0 then
-				local result, serr = search.run(all, req)
-				on_done(serr, result)
+				on_done(nil, all)
 			end
 		end)
 	end
@@ -119,6 +119,35 @@ function M.search(source, req, on_done)
 			cancel()
 		end
 	end
+end
+
+---@param source LensFileSource
+---@param req LensRequest
+---@param on_done fun(err: string|nil, result: LensResult|nil)
+---@return fun()|nil cancel
+function M.search(source, req, on_done)
+	return read(source, req, function(err, records)
+		if not records then
+			return on_done(err)
+		end
+		local result, serr = search.run(records, req)
+		on_done(serr, result)
+	end)
+end
+
+---@param source LensFileSource
+---@param req LensRequest
+---@param step integer
+---@param on_done fun(err: string|nil, buckets: LensBucket[]|nil)
+---@return fun()|nil cancel
+function M.histogram(source, req, step, on_done)
+	return read(source, req, function(err, records)
+		if not records then
+			return on_done(err)
+		end
+		local buckets, serr = search.histogram(records, req, step)
+		on_done(serr, buckets)
+	end)
 end
 
 ---@param source LensFileSource

@@ -59,7 +59,13 @@ local function open_tab()
 		group = augroup,
 		buffer = state.buf,
 		callback = function()
+			-- The cursor line hides a visual selection of bars.
+			local cursorline = vim.fn.line(".") ~= state.histogram_line
+			if vim.wo[state.win].cursorline ~= cursorline then
+				vim.wo[state.win].cursorline = cursorline
+			end
 			controller.refresh_inspector()
+			statusline.refresh()
 		end,
 	})
 end
@@ -74,10 +80,13 @@ function M.render()
 		language = controller.language(),
 		range = controller.range(),
 		result = state.result,
+		histogram = state.histogram,
 		width = vim.api.nvim_win_get_width(state.win),
+		height = vim.api.nvim_win_get_height(state.win),
 	})
 	util.set(state.buf, ns, out.lines, out.hls)
 	state.first = out.first
+	state.histogram_line = out.histogram_line
 	if out.first and vim.api.nvim_win_get_cursor(state.win)[1] < out.first then
 		vim.api.nvim_win_set_cursor(state.win, { out.first, 0 })
 	end

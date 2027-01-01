@@ -3,6 +3,7 @@ local config = require("lens.config")
 local controller = require("lens.dashboard.controller")
 local icons = require("lens.ui.icons")
 local state = require("lens.dashboard.state")
+local time = require("lens.core.logs.time")
 local util = require("lens.ui.util")
 
 local M = {}
@@ -46,6 +47,13 @@ local function render()
 	end
 
 	local right = {}
+	local bars = controller.bars()
+	if bars then
+		local fmt = "%b %d %H:%M:%S"
+		local logs = util.number(bars.count) .. (bars.count == 1 and " log" or " logs")
+		right[#right + 1] =
+			{ time.format(bars.from, fmt) .. " to " .. time.format(bars.to, fmt) .. ", " .. logs, "LensFooter" }
+	end
 	if state.following then
 		right[#right + 1] = controller.at_newest() and { icons.dot .. " Live", "LensFooterSuccess" }
 			or { icons.dot .. " Paused", "LensFooter" }
@@ -76,7 +84,7 @@ end
 local statusline = bar.new({
 	render = render,
 	busy = function()
-		return state.source ~= nil and state.result == nil
+		return state.source ~= nil and (state.result == nil or state.histogram == nil)
 	end,
 	on_tick = function()
 		require("lens.dashboard").render()

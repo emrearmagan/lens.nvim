@@ -2,6 +2,9 @@ local time = require("lens.core.logs.time")
 
 local M = {}
 
+---@type LensFileSource|nil
+local source
+
 local SERVICES = {
 	gateway = { version = "2.14.1", hosts = 2, subnet = 1, logger = "gateway.access" },
 	checkout = { version = "1.32.0", hosts = 3, subnet = 2, logger = "checkout.orders" },
@@ -401,9 +404,13 @@ local function keep_writing(rand, path)
 	)
 end
 
----Writes the demo logs to a temp file and returns a file source that reads it.
+---Writes the demo logs to a temp file once and returns a file source that reads it.
 ---@return LensFileSource
 function M.source()
+	if source then
+		return source
+	end
+
 	local rand = rng(42)
 	local docs = documents(rand, time.now(), 1500)
 	local lines = {}
@@ -415,7 +422,7 @@ function M.source()
 	vim.fn.writefile(lines, path)
 	keep_writing(rand, path)
 
-	return {
+	source = {
 		name = "demo",
 		type = "file",
 		path = path,
@@ -441,6 +448,7 @@ function M.source()
 			},
 		},
 	}
+	return source
 end
 
 return M

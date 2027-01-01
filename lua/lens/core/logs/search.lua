@@ -3,6 +3,7 @@
 -- Usage:
 --   search.filter(records, req)   the records that match req, in their order
 --   search.run(records, req)      one page of the records that match req, or nil and an error
+--   search.histogram(records, req, step)   how many records match req, per step ms
 --
 -- Example:
 --   search.run(records, { query = "level: error", filters = {}, range = {}, sort = "desc", size = 100 })
@@ -217,6 +218,35 @@ function M.run(records, req)
 		total = #matched,
 		next = to < #matched and to or nil,
 	}
+end
+
+---@param records LensRecord[]
+---@param req LensRequest
+---@param step integer
+---@return LensBucket[]|nil
+---@return string|nil err
+function M.histogram(records, req, step)
+	local matched, err = M.filter(records, req)
+	if not matched then
+		return nil, err
+	end
+
+	local counts = {}
+	for _, rec in ipairs(matched) do
+		if rec.time then
+			local start = rec.time - rec.time % step
+			counts[start] = (counts[start] or 0) + 1
+		end
+	end
+
+	local out = {}
+	for start, count in pairs(counts) do
+		out[#out + 1] = { time = start, count = count }
+	end
+	table.sort(out, function(a, b)
+		return a.time < b.time
+	end)
+	return out
 end
 
 ---Patterns for the text of a match node, in any case. Words match whole words, so watch finds

@@ -110,6 +110,16 @@ local function build(req)
 	return q
 end
 
+---@param labels table<string, string>
+---@return LensFilter[]
+local function stream_filters(labels)
+	local names = vim.tbl_keys(labels)
+	table.sort(names)
+	return vim.tbl_map(function(name)
+		return { field = name, value = labels[name] }
+	end, names)
+end
+
 ---@param nanos string|integer
 ---@return string
 local function rfc3339(nanos)
@@ -135,6 +145,7 @@ local function get_mcp(source, path, params, on_done)
 		args.limit = params.limit
 		args.direction = params.direction
 		args.format = "loki" -- the query_range response, as Loki sends it
+		args.stepSeconds = params.step
 	end
 
 	return mcp.call(source, tool, args, function(err, result)
@@ -163,7 +174,11 @@ local function get(source, path, params, on_done)
 
 	return client.fetch(source, path, {
 		query = params,
-		headers = { ["X-Scope-OrgID"] = source.org_id },
+		headers = {
+			["X-Scope-OrgID"] = source.org_id,
+			-- Keeps the stream labels apart from metadata like detected_level.
+			["X-Loki-Response-Encoding-Flags"] = "categorize-labels",
+		},
 	}, function(err, res)
 		if not res then
 			return on_done(err)
@@ -217,14 +232,24 @@ function M.search(source, req, on_done)
 				return on_done("Lens shows log queries only; this LogQL returns " .. result.resultType)
 			end
 
+			-- Without categorized labels, a stream's labels include its metadata.
+			local categorized = vim.tbl_contains(result.encodingFlags or {}, "categorize-labels")
 			local records = {}
 			for _, stream in ipairs(result.result) do
+				local filters = categorized and stream_filters(stream.stream) or nil
 				for _, value in ipairs(stream.values) do
-					local ts, line = value[1], value[2]
+					local ts, line, labels = value[1], value[2], value[3] or {}
 					local rec = parse.line(line)
-					rec.fields = vim.tbl_extend("keep", rec.fields, stream.stream)
+					rec.fields = vim.tbl_extend(
+						"keep",
+						rec.fields,
+						stream.stream,
+						labels.structuredMetadata or {},
+						labels.parsed or {}
+					)
 					rec.time = tonumber(ts:sub(1, -7)) -- nanoseconds to milliseconds
 					rec.raw = { stream = stream.stream, ts = ts, line = line }
+					rec.stream = filters
 					records[#records + 1] = rec
 				end
 			end
@@ -257,6 +282,37 @@ function M.search(source, req, on_done)
 
 	return M.fields(source, req, function(_, known)
 		run(unlabeled(req, known))
+	end)
+end
+
+---@param source LensLokiSource
+---@param req LensRequest
+---@param step integer
+---@param on_done fun(err: string|nil, buckets: LensBucket[]|nil)
+---@return fun()|nil cancel
+function M.histogram(source, req, step, on_done)
+	local from, to = bounds(req)
+	local seconds = math.floor(step / 1000)
+	local params = {
+		query = string.format("sum(count_over_time(%s [%ds]))", build(req), seconds),
+		start = ns(from),
+		["end"] = ns(to),
+		step = seconds,
+	}
+
+	return get(source, "/loki/api/v1/query_range", params, function(err, data)
+		if not data then
+			return on_done(err)
+		end
+
+		local buckets = {}
+		for _, series in ipairs(data.data.result) do
+			for _, point in ipairs(series.values) do
+				-- A point counts the logs of the step before it.
+				buckets[#buckets + 1] = { time = math.floor(point[1] * 1000) - step, count = tonumber(point[2]) }
+			end
+		end
+		on_done(nil, buckets)
 	end)
 end
 

@@ -23,6 +23,8 @@ CONTENTS                                                       *lens-contents*
      KQL ..................................... |lens-kql|
      Time ranges ............................. |lens-time-range|
      Trace ................................... |lens-trace|
+     Surrounding logs ........................ |lens-surrounding|
+     Histogram ............................... |lens-histogram|
   6. Parsing ................................. |lens-parsers|
      Transform ............................... |lens-transform|
   7. Custom sources .......................... |lens-providers|
@@ -63,6 +65,7 @@ With vim.pack (Neovim 0.12+):
   require("lens").setup({})
 <
 With no sources configured, `:Lens` opens a demo file with made-up logs.
+`:Lens open demo` opens it any time.
 
 REQUIREMENTS                                               *lens-requirements*
 
@@ -98,12 +101,12 @@ Run `:checkhealth lens` after setup.
       "trace.id", "trace_id", "traceId", "transaction.id",
       "request.id", "request_id", "requestId", "correlation_id", "correlationId",
     },
-
     ui = {
       time_format = "%Y-%m-%d %H:%M:%S.%L", -- strftime, %L is milliseconds
       highlights = {}, -- see |lens-highlight-rules|
       fields = { open = false, width = 0.2 },
       inspector = { open = false, width = 0.4 },
+      histogram = true, -- see |lens-histogram|
     },
 
     -- See |lens-keymaps|.
@@ -326,8 +329,8 @@ indices and data streams with logs in the time range, or in the default
 OpenSearch uses the `GenericOpenSearchApiTool` of the OpenSearch MCP server:
 https://github.com/opensearch-project/opensearch-mcp-server-py
 
-VictoriaLogs needs the `query` and `field_names` tools, like the VictoriaLogs
-MCP server: https://github.com/VictoriaMetrics/mcp-victorialogs
+VictoriaLogs needs the `query`, `field_names` and `hits` tools, like the
+VictoriaLogs MCP server: https://github.com/VictoriaMetrics/mcp-victorialogs
 
 Loki uses the `query_loki_logs` and `list_loki_label_names` tools of
 mcp-grafana: https://github.com/grafana/mcp-grafana
@@ -381,6 +384,22 @@ TRACE                                                             *lens-trace*
 `T` on a log searches every log with the same value in the first
 `correlation_fields` entry the log has, oldest first. It clears the query
 and filters and keeps the time range.
+
+SURROUNDING LOGS                                            *lens-surrounding*
+
+`C` on a log shows the logs just before and after it, oldest first, with the
+cursor on that log. VictoriaLogs and Loki keep to the log's stream, except
+Loki over MCP. Other sources show everything in the same index, container or
+file. The query and filters are cleared, and the search looks up to an hour
+each way. `C` on the top or bottom log goes further back or forward.
+
+HISTOGRAM                                                     *lens-histogram*
+
+The bars above the logs show how many logs match over the time range. Move
+the cursor onto a bar to see its time and count in the statusline, and press
+`<CR>` to search just that time. Select bars in visual mode to search their
+time together. Ranges without a start, like `all`, show no bars. Set
+`ui.histogram = false` to hide them.
 
 ==============================================================================
 6. PARSING                                                      *lens-parsers*
@@ -444,6 +463,7 @@ from any other backend. Its sources go under the name you register it with:
     fields = function(source, req, on_done) end, -- optional, on_done(err, { { name, type? } })
     targets = function(source, req, on_done) end, -- optional, on_done(err, { { name, description? } })
     follow = function(source, req, on_records, on_exit) end, -- optional, returns stop
+    histogram = function(source, req, step, on_done) end, -- optional, on_done(err, { { time, count } }) per step ms
   })
 <
 `follow` should pass only new logs that match `req`. For KQL,
@@ -565,7 +585,7 @@ Set an action to `false` to disable it, or set it to a list to add aliases.
       ui = {
         help = "g?", -- keys of the window you're in
         close = "q",
-        select = { "<CR>", "o" }, -- inspect the log, or show a field's values in the fields panel
+        select = { "<CR>", "o" }, -- inspect the log, zoom into the bars under the cursor or a visual selection, or show a field's values in the fields panel
         next_view = "<Tab>", -- next view, or Fields and JSON in the inspector
         previous_view = "<S-Tab>",
         next_page = "]p",
@@ -587,6 +607,7 @@ Set an action to `false` to disable it, or set it to a list to add aliases.
         sort = "S", -- newest or oldest first
         follow = "F", -- new logs as they come. Docker, files and commands stream them, the rest search every 2s
         trace = "T", -- logs with the same trace or request id
+        surrounding = "C", -- logs just before and after this one, from the same stream in VictoriaLogs and Loki
         history = "gh", -- recent searches
       },
     },
