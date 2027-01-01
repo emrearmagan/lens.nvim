@@ -152,12 +152,18 @@ describe("elasticsearch", function()
 		}
 		local data = { hits = { hits = {} }, aggregations = { indices = { buckets = buckets } } }
 		answer = { content = { { type = "text", text = vim.json.encode(data) } } }
-		local _, targets = call(providers.get("elasticsearch").targets, over_mcp)
+		local _, targets =
+			call(providers.get("elasticsearch").targets, over_mcp, req({ range = { from = 1767000000000 } }))
 		assert.are.equal("*", args.index)
+		local iso = require("lens.core.logs.time").iso(1767000000000)
+		assert.are.equal(iso, args.query_body.query.range["@timestamp"].gte)
 		assert.are.same({
 			{ name = "logs-app", description = "index" },
 			{ name = "logs-web-default", description = "data stream" },
 		}, targets)
+
+		call(providers.get("elasticsearch").targets, over_mcp, req({ range = {} }))
+		assert.is_not_nil(args.query_body.query.range["@timestamp"].gte)
 		mcp.call = real_call
 	end)
 
@@ -217,7 +223,7 @@ describe("elasticsearch", function()
 		end, known)
 		table.sort(names)
 		assert.are.same({ "message", "service.name" }, names)
-		local _, targets = call(providers.get("elasticsearch").targets, source)
+		local _, targets = call(providers.get("elasticsearch").targets, source, req())
 		assert.are.same(
 			{ "logs-x", "logs", "logs-app" },
 			vim.tbl_map(function(x)

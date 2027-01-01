@@ -25,6 +25,7 @@
 --   })
 
 local client = require("lens.providers.client")
+local config = require("lens.config")
 local http = require("lens.core.http")
 local languages = require("lens.core.languages")
 local kql = require("lens.core.languages.kql_parser")
@@ -136,6 +137,25 @@ local function time_field(source)
 end
 
 ---@param source LensElasticsearchSource
+---@param range LensRange
+---@return LensEsQuery|nil
+local function range_filter(source, range)
+	if not (range.from or range.to) then
+		return nil
+	end
+
+	return {
+		range = {
+			[time_field(source)] = {
+				gte = range.from and time.iso(range.from) or nil,
+				lte = range.to and time.iso(range.to) or nil,
+				format = "strict_date_optional_time",
+			},
+		},
+	}
+end
+
+---@param source LensElasticsearchSource
 ---@param req LensRequest
 ---@return LensEsQuery|nil body
 ---@return string|nil err
@@ -147,18 +167,7 @@ local function search_body(source, req)
 
 	local field = time_field(source)
 	local filter, must_not = {}, {}
-
-	if req.range.from or req.range.to then
-		filter[#filter + 1] = {
-			range = {
-				[field] = {
-					gte = req.range.from and time.iso(req.range.from) or nil,
-					lte = req.range.to and time.iso(req.range.to) or nil,
-					format = "strict_date_optional_time",
-				},
-			},
-		}
-	end
+	filter[#filter + 1] = range_filter(source, req.range)
 
 	for _, f in ipairs(req.filters) do
 		table.insert(f.negate and must_not or filter, match(f))
@@ -299,12 +308,22 @@ local function send(source, method, path, body, on_done)
 	end)
 end
 
--- The MCP search tool can't list indices, so this asks which ones hold docs.
+-- The MCP search tool can't list indices, so this asks which ones hold docs in the time range.
 ---@param source LensElasticsearchSource
+---@param req LensRequest|nil
 ---@param on_done fun(err: string|nil, targets: { name: string, description?: string }[]|nil)
 ---@return fun() cancel
-local function targets_by_search(source, on_done)
-	local body = { size = 0, aggs = { indices = { terms = { field = "_index", size = 500 } } } }
+local function targets_by_search(source, req, on_done)
+	local range = req and req.range or {}
+	if not (range.from or range.to) then
+		-- Over all logs the aggregation can be too big for the server.
+		range = time.resolve(config.options.range) or {}
+	end
+	local body = {
+		size = 0,
+		query = range_filter(source, range),
+		aggs = { indices = { terms = { field = "_index", size = 500 } } },
+	}
 	return send(source, "POST", "/*/_search", body, function(err, data)
 		if not data then
 			return on_done(err)
@@ -405,11 +424,12 @@ function M.fields(source, req, on_done)
 end
 
 ---@param source LensElasticsearchSource
+---@param req LensRequest|nil
 ---@param on_done fun(err: string|nil, targets: { name: string, description?: string }[]|nil)
 ---@return fun()|nil cancel
-function M.targets(source, on_done)
+function M.targets(source, req, on_done)
 	if source.transport == "mcp" and source.type ~= "opensearch" then
-		return targets_by_search(source, on_done)
+		return targets_by_search(source, req, on_done)
 	end
 
 	return send(source, "GET", "/_resolve/index/*", nil, function(err, data)
