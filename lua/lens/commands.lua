@@ -41,6 +41,26 @@ register({
 })
 
 register({
+	name = "clear",
+	run = function()
+		require("lens.core.storage").clear()
+		require("lens.core.logger").clear()
+		statusline.notify("Cleared the query history, the last used source and the log")
+	end,
+})
+
+register({
+	name = "logs",
+	run = function()
+		local path = require("lens.core.logger").path
+		if not vim.uv.fs_stat(path) then
+			return statusline.notify("Nothing logged yet, the log needs Neovim 0.13")
+		end
+		vim.cmd("tabedit " .. vim.fn.fnameescape(path))
+	end,
+})
+
+register({
 	name = "close",
 	run = function()
 		require("lens").close()

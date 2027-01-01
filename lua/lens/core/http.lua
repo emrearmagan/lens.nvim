@@ -14,6 +14,7 @@
 --     print(res.status, res.body)
 --   end)
 
+local logger = require("lens.core.logger")
 local process = require("lens.core.process")
 
 local M = {}
@@ -91,12 +92,24 @@ end
 ---@param on_done fun(err: string|nil, res: { status: integer, body: string }|nil)
 ---@return fun() cancel
 function M.request(opts, on_done)
+	local started = vim.uv.hrtime()
 	return process.run({ "curl", "--config", "-" }, { stdin = curl_config(opts) }, function(err, stdout)
+		local context = { method = opts.method, url = opts.url, ms = math.floor((vim.uv.hrtime() - started) / 1e6) }
 		if err then
+			context.error = err
+			logger.error("HTTP request failed", context)
 			return on_done(err)
 		end
 		local at = stdout:find(MARKER, 1, true)
-		on_done(nil, { status = tonumber(stdout:sub(at + #MARKER)), body = stdout:sub(1, at - 1) })
+		local res = { status = tonumber(stdout:sub(at + #MARKER)), body = stdout:sub(1, at - 1) }
+		context.status = res.status
+		if res.status >= 400 then
+			context.body = res.body:sub(1, 500)
+			logger.error("HTTP request failed", context)
+		else
+			logger.info("HTTP request", context)
+		end
+		on_done(nil, res)
 	end)
 end
 

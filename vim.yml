@@ -11,6 +11,8 @@ globals:
     any: true
   it:
     any: true
+  pending:
+    any: true
   before_each:
     any: true
   after_each:
