@@ -14,6 +14,8 @@
 ---@field stream fun()|nil
 ---@field requests LensRequests
 ---@field anchor { view: LensViewConfig, time: integer, fields: table<string, any> }|nil The log the surrounding view is centered on
+---@field histogram LensHistogramBar[]|nil
+---@field histogram_line integer|nil
 local M = {
 	page = 1,
 	cursors = {},
@@ -30,6 +32,7 @@ function M.reset()
 	M.view = nil
 	M.following = false
 	M.stream = nil
+	M.histogram = nil
 	M.requests.cancel()
 end
 

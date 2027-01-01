@@ -190,6 +190,13 @@ local function index(source, target)
 	return target or source.index or "*"
 end
 
+---@param source LensElasticsearchSource
+---@param req LensRequest
+---@return string
+local function search_path(source, req)
+	return "/" .. index(source, req.target) .. "/_search?ignore_unavailable=true"
+end
+
 ---@param res { status: integer, body: string }
 ---@param data table<string, any>|nil
 ---@return string
@@ -373,8 +380,7 @@ function M.search(source, req, on_done)
 		return nil
 	end
 
-	local path = "/" .. index(source, req.target) .. "/_search?ignore_unavailable=true"
-	return send(source, "POST", path, body, function(rerr, data)
+	return send(source, "POST", search_path(source, req), body, function(rerr, data)
 		if not data then
 			return on_done(rerr)
 		end
@@ -397,6 +403,40 @@ function M.search(source, req, on_done)
 			next = #hits > req.size and hits[req.size].sort or nil,
 			warning = warning,
 		})
+	end)
+end
+
+---@param source LensElasticsearchSource
+---@param req LensRequest
+---@param step integer
+---@param on_done fun(err: string|nil, buckets: LensBucket[]|nil)
+---@return fun()|nil cancel
+function M.histogram(source, req, step, on_done)
+	local body, err = search_body(source, req)
+	if not body then
+		vim.schedule(function()
+			on_done(err)
+		end)
+		return nil
+	end
+
+	local aggs = { times = { date_histogram = { field = time_field(source), fixed_interval = step .. "ms" } } }
+	local counts = { size = 0, query = body.query, aggs = aggs }
+	return send(source, "POST", search_path(source, req), counts, function(rerr, data)
+		if not data then
+			return on_done(rerr)
+		end
+
+		local buckets = vim.tbl_get(data, "aggregations", "times", "buckets")
+		if not buckets then
+			return on_done("the MCP search tool sent no aggregations")
+		end
+
+		local out = {}
+		for _, bucket in ipairs(buckets) do
+			out[#out + 1] = { time = bucket.key, count = bucket.doc_count }
+		end
+		on_done(nil, out)
 	end)
 end
 

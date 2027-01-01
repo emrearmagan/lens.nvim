@@ -26,6 +26,10 @@
 ---@field cursor any nil on the first page
 ---@field target string|nil Index, container or file
 
+---@class LensBucket
+---@field time integer Start of the bucket, Unix time in ms
+---@field count integer
+
 ---@class LensResult
 ---@field records LensRecord[]
 ---@field total? integer

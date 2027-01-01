@@ -1,8 +1,10 @@
 local config = require("lens.config")
 local fields = require("lens.dashboard.panel.fields")
+local histogram = require("lens.ui.histogram")
 local history = require("lens.core.storage.history")
 local icons = require("lens.ui.icons")
 local inspector = require("lens.dashboard.panel.inspector")
+local logger = require("lens.core.logger")
 local prompt = require("lens.ui.prompt")
 local providers = require("lens.providers")
 local query = require("lens.completion.query")
@@ -161,6 +163,28 @@ local function send(req, on_done)
 	end, on_done)
 end
 
+---@param req LensRequest
+local function fetch_histogram(req)
+	local provider = providers.get(state.source.type) --[[@as LensProvider]]
+	state.histogram = nil
+	if not (provider.histogram and req.range.from) then
+		return
+	end
+
+	local range = { from = req.range.from, to = req.range.to or time.now() }
+	local step = histogram.step(range, vim.api.nvim_win_get_width(state.win) - 2)
+	state.requests.run(function(done)
+		return provider.histogram(state.source, req, step, done)
+	end, function(err, buckets)
+		if not buckets then
+			return logger.error("Histogram failed", { source = state.source.name, error = err })
+		end
+
+		state.histogram = histogram.bars(buckets, range, step)
+		require("lens.dashboard").render()
+	end)
+end
+
 ---@param page integer
 ---@param quiet? boolean
 local function fetch(page, quiet)
@@ -191,6 +215,9 @@ local function fetch(page, quiet)
 			follow(id)
 		end
 	end)
+	if page == 1 and not quiet then
+		fetch_histogram(req)
+	end
 
 	if not quiet then
 		require("lens.dashboard").render()
@@ -558,6 +585,46 @@ function M.refresh_inspector()
 	if inspector.is_open() then
 		inspector.show(under_cursor())
 	end
+end
+
+---@return { from: integer, to: integer, count: integer }|nil
+function M.bars()
+	local bars = state.histogram
+	local row = vim.fn.line(".")
+	if
+		not bars
+		or vim.api.nvim_get_current_win() ~= state.win
+		or row ~= state.histogram_line
+		or vim.fn.line("v") ~= row
+	then
+		return nil
+	end
+
+	-- Bars start after a space. "v" is the other end of a visual selection, or the cursor.
+	local a = vim.fn.virtcol(".") - 1
+	local b = vim.fn.virtcol("v") - 1
+	local first = math.max(math.min(a, b), 1)
+	local last = math.min(math.max(a, b), #bars)
+	if first > last then
+		return nil
+	end
+
+	local count = 0
+	for i = first, last do
+		count = count + bars[i].count
+	end
+	return { from = bars[first].from, to = bars[last].to, count = count }
+end
+
+function M.select()
+	local bars = M.bars()
+	if vim.fn.mode() ~= "n" then
+		vim.api.nvim_feedkeys(vim.keycode("<Esc>"), "nx", false)
+	end
+	if bars then
+		return search({ range = time.iso(bars.from) .. ".." .. time.iso(bars.to) })
+	end
+	M.toggle_inspector()
 end
 
 function M.toggle_inspector()

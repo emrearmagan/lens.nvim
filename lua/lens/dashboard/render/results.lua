@@ -2,6 +2,7 @@ local bar = require("lens.ui.statusline")
 local config = require("lens.config")
 local highlight = require("lens.core.logs.highlight")
 local highlights = require("lens.ui.highlights")
+local histogram = require("lens.ui.histogram")
 local icons = require("lens.ui.icons")
 local keymaps = require("lens.core.keymaps")
 local record = require("lens.core.logs.record")
@@ -202,22 +203,31 @@ function M.filter_label(filter, max)
 	return filter.field .. ": " .. value
 end
 
----@param opts { view: LensViewConfig, language: LensLanguage, range: string, result: LensResult|string|nil, width: integer }
----@return { lines: string[], hls: LensHighlight[], first: integer|nil }
+---@param opts { view: LensViewConfig, language: LensLanguage, range: string, result: LensResult|string|nil, histogram: LensHistogramBar[]|nil, width: integer }
+---@return { lines: string[], hls: LensHighlight[], first: integer|nil, histogram_line: integer|nil }
 function M.render(opts)
 	local lines, hls = { "" }, {}
 	search(lines, hls, opts.view.query or "", opts.language, opts.range, opts.width)
 	filters(lines, hls, opts.view.filters or {}, opts.width)
-	lines[#lines + 1] = ""
 
 	local result = opts.result
-	if type(result) ~= "table" or #result.records == 0 then
+	local records = type(result) == "table" and result.records or {}
+	local histogram_line
+	if #records > 0 and opts.histogram then
+		local line = " " .. histogram.render(opts.histogram, opts.width - 2)
+		hls[#hls + 1] = { line = #lines, col = 0, end_col = #line, group = "LensAccent" }
+		lines[#lines + 1] = line
+		histogram_line = #lines
+	end
+	lines[#lines + 1] = ""
+
+	if #records == 0 then
 		status(lines, hls, result, opts.width)
 		return { lines = lines, hls = hls }
 	end
 
-	local first = logs(lines, hls, result.records, opts.view, opts.language, opts.width)
-	return { lines = lines, hls = hls, first = first }
+	local first = logs(lines, hls, records, opts.view, opts.language, opts.width)
+	return { lines = lines, hls = hls, first = first, histogram_line = histogram_line }
 end
 
 return M

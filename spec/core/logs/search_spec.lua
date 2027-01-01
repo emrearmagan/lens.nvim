@@ -111,4 +111,18 @@ describe("search", function()
 		assert.are.equal(1, count("", { { field = "service", value = "checkout", negate = true } }))
 		assert.are.equal(1, count("", { { field = "tags" } }))
 	end)
+
+	it("counts matching logs per step", function()
+		local records = {
+			rec(1000, "a", "error"),
+			rec(1500, "b", "error"),
+			rec(2500, "c", "error"),
+			rec(2600, "d", "info"),
+			{ fields = { level = "error", message = "no time" } },
+		}
+		assert.are.same(
+			{ { time = 1000, count = 2 }, { time = 2000, count = 1 } },
+			search.histogram(records, req({ query = "level: error" }), 1000)
+		)
+	end)
 end)

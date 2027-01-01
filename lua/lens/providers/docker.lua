@@ -97,9 +97,9 @@ end
 
 ---@param source LensDockerSource
 ---@param req LensRequest
----@param on_done fun(err: string|nil, result: LensResult|nil)
+---@param on_done fun(err: string|nil, records: LensRecord[]|nil)
 ---@return fun()|nil cancel
-function M.search(source, req, on_done)
+local function read(source, req, on_done)
 	local name = req.target or source.container
 	if not name then
 		vim.schedule(function()
@@ -116,9 +116,36 @@ function M.search(source, req, on_done)
 		end
 
 		local records = to_records(util.lines(stdout, max), source, "stdout")
-		vim.list_extend(records, to_records(util.lines(stderr, max), source, "stderr"))
+		on_done(nil, vim.list_extend(records, to_records(util.lines(stderr, max), source, "stderr")))
+	end)
+end
+
+---@param source LensDockerSource
+---@param req LensRequest
+---@param on_done fun(err: string|nil, result: LensResult|nil)
+---@return fun()|nil cancel
+function M.search(source, req, on_done)
+	return read(source, req, function(err, records)
+		if not records then
+			return on_done(err)
+		end
 		local result, serr = search.run(records, req)
 		on_done(serr, result)
+	end)
+end
+
+---@param source LensDockerSource
+---@param req LensRequest
+---@param step integer
+---@param on_done fun(err: string|nil, buckets: LensBucket[]|nil)
+---@return fun()|nil cancel
+function M.histogram(source, req, step, on_done)
+	return read(source, req, function(err, records)
+		if not records then
+			return on_done(err)
+		end
+		local buckets, serr = search.histogram(records, req, step)
+		on_done(serr, buckets)
 	end)
 end
 
