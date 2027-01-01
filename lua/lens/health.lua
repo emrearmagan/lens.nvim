@@ -53,8 +53,16 @@ local function check_source(kind, name, source, owners)
 	local label = kind .. "." .. name
 	local problems = {}
 
-	if not providers.get(kind) then
+	local provider = providers.get(kind)
+	if not provider then
 		problems[#problems + 1] = "unknown type " .. kind
+	elseif source.transport and source.transport.type ~= provider.transport then
+		problems[#problems + 1] = kind .. " can't use transport " .. tostring(source.transport.type)
+	end
+
+	local auth = source.auth or {}
+	if auth.type == "oauth" and not auth.client_id then
+		problems[#problems + 1] = "OAuth needs auth.client_id"
 	end
 
 	local transform = source.transform and transform_problem(source.transform)

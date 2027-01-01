@@ -9,6 +9,7 @@
 --           url = "http://localhost:9428",
 --           -- account_id = 0, -- tenant
 --           -- project_id = 0,
+--           -- transport = { type = "mcp" }, -- url is an MCP server like mcp-victorialogs
 --         },
 --       },
 --     },
@@ -17,6 +18,7 @@
 local client = require("lens.providers.client")
 local http = require("lens.core.http")
 local languages = require("lens.core.languages")
+local mcp = require("lens.providers.mcp")
 local record = require("lens.core.logs.record")
 local time = require("lens.core.logs.time")
 local transformers = require("lens.transformers")
@@ -26,11 +28,15 @@ local util = require("lens.core.util")
 ---@field url string
 ---@field account_id? string|integer Tenant, sent as AccountID
 ---@field project_id? string|integer Tenant, sent as ProjectID
+---@field transport? LensTransport Search through the `query` and `field_names` tools of the MCP server at `url`
 
-local M = { languages = { languages.logsql } }
+local M = { languages = { languages.logsql }, transport = "mcp" }
 
 -- Every log has these, and they take their own syntax: _stream:{app="api"}, _time:2026-01-01T10:00:00Z.
 local BUILTIN = { _stream = true, _stream_id = true, _time = true }
+
+-- The MCP server's tools, by the API path they call.
+local TOOLS = { ["/select/logsql/query"] = "query", ["/select/logsql/field_names"] = "field_names" }
 
 ---@param name string
 ---@return string
@@ -125,6 +131,17 @@ end
 ---@param on_done fun(err: string|nil, body: string|nil)
 ---@return fun()|nil cancel
 local function request(source, path, form, on_done)
+	if source.transport and source.transport.type == "mcp" then
+		local args = vim.tbl_extend("force", form, {
+			-- The tools need a start, 0 reads it all.
+			start = form.start or "0",
+			tenant = (source.account_id or 0) .. ":" .. (source.project_id or 0),
+		})
+		return mcp.call(source, TOOLS[path], args, function(err, result)
+			on_done(err, result and mcp.text(result))
+		end)
+	end
+
 	return client.fetch(source, path, {
 		method = "POST",
 		form = form,

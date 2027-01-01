@@ -1,4 +1,4 @@
----@diagnostic disable: need-check-nil
+---@diagnostic disable: need-check-nil, duplicate-set-field
 local providers = require("lens.providers")
 local support = require("spec.support.providers")
 
@@ -69,6 +69,33 @@ describe("victorialogs", function()
 		end)
 		local err = search("victorialogs", source, { query = "((" })
 		assert.matches("HTTP 400: cannot parse query", err)
+	end)
+
+	it("searches and lists fields through the MCP server", function()
+		local mcp = require("lens.providers.mcp")
+		local real_call, calls = mcp.call, {}
+		mcp.call = function(_, name, args, on_done)
+			calls[#calls + 1] = { name = name, args = args }
+			local body = name == "query" and { _time = "2026-12-28T10:00:01Z", _msg = "hi" }
+				or { values = { { value = "_msg", hits = 1 } } }
+			vim.schedule(function()
+				on_done(nil, { content = { { type = "text", text = vim.json.encode(body) } } })
+			end)
+			return function() end
+		end
+		local over_mcp = vim.tbl_extend("force", source, { transport = { type = "mcp" }, account_id = 3 })
+
+		local err, res = search("victorialogs", over_mcp)
+		assert.is_nil(err)
+		assert.are.equal("hi", res.records[1].fields._msg)
+		assert.are.equal("query", calls[1].name)
+		assert.are.equal("* | sort by (_time) desc | limit 10", calls[1].args.query)
+		assert.are.equal("3:0", calls[1].args.tenant)
+
+		local _, known = call(providers.get("victorialogs").fields, over_mcp, req())
+		assert.are.equal("field_names", calls[2].name)
+		assert.are.equal("_msg", known[1].name)
+		mcp.call = real_call
 	end)
 
 	it("lists the fields of the logs the search reads", function()

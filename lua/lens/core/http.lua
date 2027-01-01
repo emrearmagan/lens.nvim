@@ -1,9 +1,10 @@
 -- HTTP through curl.
 --
 -- Usage:
---   http.request(opts, on_done)   send a request, get { status, body }
+--   http.request(opts, on_done)   send a request, get { status, headers, body }
 --   http.json(body)               decode a response body
 --   http.error(res)               "HTTP 502: ..." for an error response
+--   http.query_string(params)     encode params as "a=1&b=2"
 --
 -- Example:
 --   http.request({
@@ -31,7 +32,7 @@ end
 
 ---@param params table<string, any>
 ---@return string
-local function query_string(params)
+function M.query_string(params)
 	local keys = vim.tbl_keys(params)
 	table.sort(keys)
 	local parts = {}
@@ -52,7 +53,7 @@ end
 local function curl_config(opts)
 	local url = opts.url
 	if opts.query and next(opts.query) then
-		url = url .. (url:find("?", 1, true) and "&" or "?") .. query_string(opts.query)
+		url = url .. (url:find("?", 1, true) and "&" or "?") .. M.query_string(opts.query)
 	end
 	local headers = vim.deepcopy(opts.headers or {})
 	local body
@@ -60,7 +61,7 @@ local function curl_config(opts)
 		body = vim.json.encode(opts.json)
 		headers["Content-Type"] = headers["Content-Type"] or "application/json"
 	elseif opts.form then
-		body = query_string(opts.form)
+		body = M.query_string(opts.form)
 		headers["Content-Type"] = headers["Content-Type"] or "application/x-www-form-urlencoded"
 	end
 	local lines = {
@@ -71,7 +72,7 @@ local function curl_config(opts)
 		"compressed",
 		"connect-timeout = 10",
 		"max-time = " .. tostring(opts.timeout or 60),
-		"write-out = " .. config_value(MARKER .. "%{http_code}"),
+		"write-out = " .. config_value(MARKER .. "%{http_code}\n%{header_json}"),
 	}
 	if opts.insecure then
 		lines[#lines + 1] = "insecure"
@@ -89,7 +90,7 @@ end
 
 ---Headers and body go in on stdin, so secrets stay off the process list.
 ---@param opts { method?: string, url: string, query?: table<string, any>, headers?: table<string, string>, json?: any, form?: table<string, any>, insecure?: boolean, timeout?: integer }
----@param on_done fun(err: string|nil, res: { status: integer, body: string }|nil)
+---@param on_done fun(err: string|nil, res: { status: integer, headers: table<string, string[]>, body: string }|nil) Header names are lowercase
 ---@return fun() cancel
 function M.request(opts, on_done)
 	local started = vim.uv.hrtime()
@@ -101,7 +102,8 @@ function M.request(opts, on_done)
 			return on_done(err)
 		end
 		local at = stdout:find(MARKER, 1, true)
-		local res = { status = tonumber(stdout:sub(at + #MARKER)), body = stdout:sub(1, at - 1) }
+		local status, headers = stdout:sub(at + #MARKER):match("^(%d+)\n?(.*)$")
+		local res = { status = tonumber(status), headers = M.json(headers) or {}, body = stdout:sub(1, at - 1) }
 		context.status = res.status
 		if res.status >= 400 then
 			context.body = res.body:sub(1, 500)

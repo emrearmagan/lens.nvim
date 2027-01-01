@@ -1,4 +1,4 @@
----@diagnostic disable: need-check-nil
+---@diagnostic disable: need-check-nil, duplicate-set-field, undefined-field
 local providers = require("lens.providers")
 local support = require("spec.support.providers")
 
@@ -121,6 +121,76 @@ describe("elasticsearch", function()
 		assert.are.equal("HTTP 400: [request body]: expected value at line 1", err)
 	end)
 
+	it("searches through the search tool of an MCP server", function()
+		local mcp = require("lens.providers.mcp")
+		local real_call, args, answer = mcp.call, nil, nil
+		mcp.call = function(_, name, build, on_done)
+			assert.are.equal("search", name)
+			args = build({ properties = { index = { type = "string" }, query_body = { type = "object" } } })
+			vim.schedule(function()
+				on_done(nil, answer)
+			end)
+			return function() end
+		end
+		local over_mcp = vim.tbl_extend("force", source, { transport = { type = "mcp" } })
+
+		answer = { content = { { type = "text", text = vim.json.encode(es_hits(2, 2)) } } }
+		local err, res = search("elasticsearch", over_mcp)
+		assert.is_nil(err)
+		assert.are.equal(2, #res.records)
+		assert.are.equal("logs-*", args.index)
+		assert.are.equal(11, args.query_body.size)
+
+		answer = { content = { { type = "text", text = "Found 2 documents" } } }
+		assert.matches("has to return the Elasticsearch response", (search("elasticsearch", over_mcp)))
+
+		local buckets = {
+			{ key = "logs-app", doc_count = 4 },
+			{ key = ".ds-logs-web-default-2026.12.31-000002", doc_count = 3 },
+			{ key = "partial-.ds-logs-web-default-2026.12.30-000001", doc_count = 2 },
+			{ key = ".kibana", doc_count = 1 },
+		}
+		local data = { hits = { hits = {} }, aggregations = { indices = { buckets = buckets } } }
+		answer = { content = { { type = "text", text = vim.json.encode(data) } } }
+		local _, targets =
+			call(providers.get("elasticsearch").targets, over_mcp, req({ range = { from = 1767000000000 } }))
+		assert.are.equal("*", args.index)
+		local iso = require("lens.core.logs.time").iso(1767000000000)
+		assert.are.equal(iso, args.query_body.query.range["@timestamp"].gte)
+		assert.are.same({
+			{ name = "logs-app", description = "index" },
+			{ name = "logs-web-default", description = "data stream" },
+		}, targets)
+
+		call(providers.get("elasticsearch").targets, over_mcp, req({ range = {} }))
+		assert.is_not_nil(args.query_body.query.range["@timestamp"].gte)
+		mcp.call = real_call
+	end)
+
+	it("calls OpenSearch APIs through the OpenSearch MCP server", function()
+		local mcp = require("lens.providers.mcp")
+		local real_call, args = mcp.call, nil
+		mcp.call = function(_, name, input, on_done)
+			assert.are.equal("GenericOpenSearchApiTool", name)
+			args = input
+			vim.schedule(function()
+				local text = "OpenSearch API Response (POST /logs-*/_search):\n" .. vim.json.encode(es_hits(11, 30))
+				on_done(nil, { content = { { type = "text", text = text } } })
+			end)
+			return function() end
+		end
+		local over_mcp = vim.tbl_extend("force", source, { type = "opensearch", transport = { type = "mcp" } })
+
+		local err, res = search("opensearch", over_mcp)
+		assert.is_nil(err)
+		assert.are.equal(10, #res.records)
+		assert.are.equal("POST", args.method)
+		assert.are.equal("/logs-*/_search?ignore_unavailable=true", args.path)
+		assert.are.equal(11, args.body.size)
+		assert.are.same({ 1766999999990, 10 }, res.next)
+		mcp.call = real_call
+	end)
+
 	it("lists fields and targets", function()
 		serve(function(r)
 			if r.url:find("_field_caps", 1, true) then
@@ -153,7 +223,7 @@ describe("elasticsearch", function()
 		end, known)
 		table.sort(names)
 		assert.are.same({ "message", "service.name" }, names)
-		local _, targets = call(providers.get("elasticsearch").targets, source)
+		local _, targets = call(providers.get("elasticsearch").targets, source, req())
 		assert.are.same(
 			{ "logs-x", "logs", "logs-app" },
 			vim.tbl_map(function(x)

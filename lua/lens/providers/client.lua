@@ -9,6 +9,7 @@
 --   end)
 
 local http = require("lens.core.http")
+local oauth = require("lens.core.oauth")
 
 ---A string, or a function that returns one. The function runs once, and again after a 401 or 403.
 ---@alias LensSecret string|fun(): string
@@ -45,23 +46,22 @@ end
 ---@return string|nil err
 local function auth_headers(source)
 	local headers = {}
-	local method = source.auth_method
-	if method == "basic" then
-		local basic = source.basic or {}
-		local user, uerr = resolve(basic.username)
-		local pass, perr = resolve(basic.password)
+	local auth = source.auth or {}
+	if auth.type == "basic" then
+		local user, uerr = resolve(auth.username)
+		local pass, perr = resolve(auth.password)
 		if not (user and pass) then
-			return nil, uerr or perr or "auth_method basic needs `basic = { username, password }`"
+			return nil, uerr or perr or "basic auth needs `username` and `password`"
 		end
 		headers.Authorization = "Basic " .. vim.base64.encode(user .. ":" .. pass)
-	elseif method then
-		local header = TOKEN_HEADERS[method]
+	elseif auth.type then
+		local header = TOKEN_HEADERS[auth.type]
 		if not header then
-			return nil, "unknown auth_method: " .. method
+			return nil, "unknown auth type: " .. auth.type
 		end
-		local token, err = resolve(source.token)
+		local token, err = resolve(auth.token)
 		if not token then
-			return nil, err or ("auth_method " .. method .. " needs `token`")
+			return nil, err or (auth.type .. " auth needs `token`")
 		end
 		headers[header[1]] = header[2] .. token
 	end
@@ -77,10 +77,10 @@ end
 
 ---@param source LensHttpSource
 ---@param path string
----@param opts { method?: string, query?: table<string, any>, headers?: table<string, string>, json?: any, form?: table<string, any> } Its headers win over the source headers
----@param on_done fun(err: string|nil, res: { status: integer, body: string }|nil)
+---@param opts { method?: string, query?: table<string, any>, headers?: table<string, string>, json?: any, form?: table<string, any> }
+---@param on_done fun(err: string|nil, res: { status: integer, headers: table<string, string[]>, body: string }|nil)
 ---@return fun() cancel
-function M.fetch(source, path, opts, on_done)
+local function send(source, path, opts, on_done)
 	local headers, err = nil, "the source needs `url`"
 	if source.url then
 		headers, err = auth_headers(source)
@@ -105,6 +105,38 @@ function M.fetch(source, path, opts, on_done)
 			on_done(herr, res)
 		end
 	)
+end
+
+---@param source LensHttpSource
+---@param path string
+---@param opts { method?: string, query?: table<string, any>, headers?: table<string, string>, json?: any, form?: table<string, any> } Its headers win over the source headers
+---@param on_done fun(err: string|nil, res: { status: integer, headers: table<string, string[]>, body: string }|nil)
+---@return fun() cancel
+function M.fetch(source, path, opts, on_done)
+	if not (source.auth and source.auth.type == "oauth") then
+		return send(source, path, opts, on_done)
+	end
+
+	local cancel, cancelled = function() end, false
+	oauth.token(source, function(err, token)
+		if cancelled then
+			return
+		elseif not token then
+			return on_done(err)
+		end
+
+		local bearer = vim.tbl_extend("force", source, { auth = { type = "bearer", token = token } })
+		cancel = send(bearer, path, opts, function(serr, res)
+			if res and res.status == 401 then
+				oauth.expire(source)
+			end
+			on_done(serr, res)
+		end)
+	end)
+	return function()
+		cancelled = true
+		cancel()
+	end
 end
 
 return M

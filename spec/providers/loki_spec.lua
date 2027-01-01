@@ -1,4 +1,4 @@
----@diagnostic disable: need-check-nil
+---@diagnostic disable: need-check-nil, duplicate-set-field
 local support = require("spec.support.providers")
 
 local last, search, serve = support.last, support.search, support.serve
@@ -121,5 +121,46 @@ describe("loki", function()
 			end
 			assert.are.same(stamps(both), stamps(first, second), sort)
 		end
+	end)
+
+	it("searches and lists labels through mcp-grafana", function()
+		local mcp = require("lens.providers.mcp")
+		local real_call, calls = mcp.call, {}
+		mcp.call = function(_, name, args, on_done)
+			calls[#calls + 1] = { name = name, args = args }
+			local streams = { { stream = { app = "api" }, values = { { entries[1].ts, entries[1].line } } } }
+			local body = name == "list_loki_label_names" and { "app", "job" }
+				or {
+					status = "success",
+					data = { resultType = "streams", result = streams },
+					metadata = { resultsTruncated = true },
+				}
+			vim.schedule(function()
+				on_done(nil, { content = { { type = "text", text = vim.json.encode(body) } } })
+			end)
+			return function() end
+		end
+		local over_mcp = vim.tbl_extend("force", source, { transport = { type = "mcp", datasource = "loki" } })
+		local range = { from = 1767000000000, to = 1767000060000 }
+
+		local err, res = search("loki", over_mcp, { size = 10, range = range })
+		assert.is_nil(err)
+		assert.are.equal("line 1", res.records[1].fields.msg)
+		assert.are.equal(entries[1].ts, res.next)
+		assert.are.same({
+			datasourceUid = "loki",
+			startRfc3339 = "2025-12-29T09:20:00.000000000Z",
+			endRfc3339 = "2025-12-29T09:21:00.000000000Z",
+			logql = '{job=~".+"}',
+			limit = 10,
+			direction = "backward",
+			format = "loki",
+		}, calls[1].args)
+
+		local _, known =
+			support.call(require("lens.providers").get("loki").fields, over_mcp, support.req({ range = range }))
+		assert.are.equal("list_loki_label_names", calls[2].name)
+		assert.are.equal("job", known[2].name)
+		mcp.call = real_call
 	end)
 end)

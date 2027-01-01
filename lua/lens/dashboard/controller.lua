@@ -387,7 +387,7 @@ function M.pick_target()
 		return statusline.notify("This source has nothing to pick")
 	end
 
-	provider.targets(state.source, function(err, targets)
+	provider.targets(state.source, state.request, function(err, targets)
 		if not targets then
 			return statusline.notify(err or "Nothing to pick", "error")
 		end

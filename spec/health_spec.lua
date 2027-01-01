@@ -42,12 +42,16 @@ describe("health", function()
 				docker = {
 					api = { container = "api", transform = { { "nope" } } },
 					web = { container = "web", views = { { query = "no name" } } },
+					shell = { container = "shell", transport = { type = "mcp" } },
 				},
-				loki = { web = { url = "http://loki:3100" } },
+				loki = {
+					web = { url = "http://loki:3100" },
+				},
 			},
 		}, "error")
 		assert.are.same({
 			"error: docker.api: unknown transform nope",
+			"error: docker.shell: docker can't use transport mcp",
 			"error: docker.web: every view needs a name",
 			"error: graylog.prod: unknown type graylog",
 			"error: loki.web: the name is also used by docker.web",
@@ -66,7 +70,11 @@ describe("health", function()
 	end)
 
 	it("passes a good config", function()
-		assert.are.same({}, check({ sources = { victorialogs = { home = { url = "http://vl:9428" } } } }, "error"))
+		local sources = {
+			victorialogs = { home = { url = "http://vl:9428" } },
+			elasticsearch = { logs = { url = "https://mcp.test/mcp", transport = { type = "mcp" } } },
+		}
+		assert.are.same({}, check({ sources = sources }, "error"))
 		assert.is_true(vim.tbl_contains(reports, "ok: victorialogs.home"))
 		assert.is_true(vim.tbl_contains(reports, "ok: No key is bound twice"))
 	end)

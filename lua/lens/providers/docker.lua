@@ -74,9 +74,10 @@ local function to_records(lines, source, stream)
 end
 
 ---@param _ LensDockerSource
+---@param _req LensRequest|nil
 ---@param on_done fun(err: string|nil, targets: { name: string, description?: string }[]|nil)
 ---@return fun()|nil cancel
-function M.targets(_, on_done)
+function M.targets(_, _req, on_done)
 	local cmd = { "docker", "ps", "-a", "--format", "{{json .}}" }
 	return process.run(cmd, {}, function(err, stdout)
 		if err then
