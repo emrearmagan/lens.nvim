@@ -587,7 +587,7 @@ function M.refresh_inspector()
 	end
 end
 
----@return { from: integer, to: integer, count: integer }|nil
+---@return LensHistogramBar|nil
 function M.bars()
 	local bars = state.histogram
 	local row = vim.fn.line(".")
@@ -601,19 +601,8 @@ function M.bars()
 	end
 
 	-- Bars start after a space. "v" is the other end of a visual selection, or the cursor.
-	local a = vim.fn.virtcol(".") - 1
-	local b = vim.fn.virtcol("v") - 1
-	local first = math.max(math.min(a, b), 1)
-	local last = math.min(math.max(a, b), #bars)
-	if first > last then
-		return nil
-	end
-
-	local count = 0
-	for i = first, last do
-		count = count + bars[i].count
-	end
-	return { from = bars[first].from, to = bars[last].to, count = count }
+	local width = vim.api.nvim_win_get_width(state.win) - 2
+	return histogram.pick(bars, width, vim.fn.virtcol(".") - 1, vim.fn.virtcol("v") - 1)
 end
 
 function M.select()
