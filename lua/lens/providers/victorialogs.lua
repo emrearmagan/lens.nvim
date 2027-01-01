@@ -9,7 +9,7 @@
 --           url = "http://localhost:9428",
 --           -- account_id = 0, -- tenant
 --           -- project_id = 0,
---           -- transport = "mcp", -- url is an MCP server like mcp-victorialogs
+--           -- transport = { type = "mcp" }, -- url is an MCP server like mcp-victorialogs
 --         },
 --       },
 --     },
@@ -131,7 +131,7 @@ end
 ---@param on_done fun(err: string|nil, body: string|nil)
 ---@return fun()|nil cancel
 local function request(source, path, form, on_done)
-	if source.transport == "mcp" then
+	if source.transport and source.transport.type == "mcp" then
 		local args = vim.tbl_extend("force", form, {
 			-- The tools need a start, 0 reads it all.
 			start = form.start or "0",

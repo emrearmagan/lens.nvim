@@ -19,10 +19,9 @@ local source = {
 	name = "oauth-spec",
 	type = "kibana",
 	url = "https://kibana.test",
-	auth_method = "oauth",
-	oauth = { issuer = ISSUER, client_id = "lens", scopes = { "openid" } },
+	auth = { type = "oauth", issuer = ISSUER, client_id = "lens", scopes = { "openid" } },
 }
-local device_source = vim.tbl_deep_extend("force", source, { oauth = { flow = "device" } })
+local device_source = vim.tbl_deep_extend("force", source, { auth = { flow = "device" } })
 
 before_each(function()
 	vim.fn.delete(vim.fn.stdpath("data") .. "/lens/oauth", "rf")
@@ -154,7 +153,11 @@ describe("oauth", function()
 	end)
 
 	it("finds the auth server through the source and asks for a token for it", function()
-		local api = vim.tbl_extend("force", source, { url = "https://logs.test/api", oauth = { client_id = "lens" } })
+		local api = vim.tbl_extend(
+			"force",
+			source,
+			{ url = "https://logs.test/api", auth = { type = "oauth", client_id = "lens" } }
+		)
 		local meta_url = "https://logs.test/.well-known/oauth-protected-resource/api"
 		local challenge = 'Bearer error="invalid_token", resource_metadata="' .. meta_url .. '", scope="logs"'
 		routes["https://logs.test/api"] = { { status = 401, headers = { ["www-authenticate"] = { challenge } } } }
@@ -172,7 +175,11 @@ describe("oauth", function()
 	end)
 
 	it("refuses resource metadata for another resource", function()
-		local api = vim.tbl_extend("force", source, { url = "https://logs.test/api", oauth = { client_id = "lens" } })
+		local api = vim.tbl_extend(
+			"force",
+			source,
+			{ url = "https://logs.test/api", auth = { type = "oauth", client_id = "lens" } }
+		)
 		routes["https://logs.test/.well-known/oauth-protected-resource/api"] = {
 			{ resource = "https://evil.test/api", authorization_servers = { ISSUER } },
 		}
@@ -185,11 +192,11 @@ describe("oauth", function()
 	end)
 
 	it("takes http issuers only on localhost", function()
-		local remote = vim.tbl_deep_extend("force", source, { oauth = { issuer = "http://auth.test" } })
+		local remote = vim.tbl_deep_extend("force", source, { auth = { issuer = "http://auth.test" } })
 		assert.matches("https", (wait(oauth.login, remote, function() end)))
 
 		local loopback =
-			vim.tbl_deep_extend("force", source, { oauth = { issuer = "http://localhost:8180/realms/lens" } })
+			vim.tbl_deep_extend("force", source, { auth = { issuer = "http://localhost:8180/realms/lens" } })
 		wait(oauth.login, loopback, function() end)
 		assert.are.equal("http://localhost:8180/.well-known/oauth-authorization-server/realms/lens", sent[1].url)
 	end)

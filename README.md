@@ -127,16 +127,14 @@ sources = {
       url = "https://es.example.com:9200",
       index = "logs-*", -- default "*"
       time_field = "@timestamp", -- default "@timestamp"
-      auth_method = "api_key", -- see Authentication below
-      token = vim.env.ES_API_KEY,
+      auth = { type = "api_key", token = vim.env.ES_API_KEY }, -- see Authentication below
     },
   },
   -- Same options as elasticsearch.
   opensearch = {
     dev = {
       url = "https://localhost:9200",
-      auth_method = "basic",
-      basic = { username = "admin", password = "admin" },
+      auth = { type = "basic", username = "admin", password = "admin" },
       insecure = true, -- skip TLS checks, for self-signed certificates
     },
   },
@@ -146,8 +144,7 @@ sources = {
       url = "https://kibana.example.com",
       space = "ops", -- optional Kibana space
       index = "logs-*",
-      auth_method = "api_key",
-      token = vim.env.KIBANA_API_KEY,
+      auth = { type = "api_key", token = vim.env.KIBANA_API_KEY },
     },
   },
   victorialogs = {
@@ -167,8 +164,7 @@ sources = {
     -- The UID is at the end of the data source's URL in Grafana.
     grafana = {
       url = "https://grafana.example.com/api/datasources/proxy/uid/<uid>",
-      auth_method = "bearer",
-      token = vim.env.GRAFANA_TOKEN, -- a service account token with the Viewer role
+      auth = { type = "bearer", token = vim.env.GRAFANA_TOKEN }, -- a service account token with the Viewer role
     },
   },
   -- Each log gets a `stream` field, "stdout" or "stderr".
@@ -217,10 +213,11 @@ transform = {}, -- see Transformers below
 ```lua
 prod = {
   url = "https://es.example.com:9200",
-  auth_method = "api_key", -- "api_key", "bearer", "cookie", "basic" or "oauth"
-  token = vim.env.ES_API_KEY, -- a string, or a function that returns one
-  -- For "basic":
-  -- basic = { username = "elastic", password = vim.env.ES_PASSWORD },
+  auth = { type = "api_key", token = vim.env.ES_API_KEY }, -- a token is a string, or a function that returns one
+  -- auth = { type = "bearer", token = vim.env.API_TOKEN },
+  -- auth = { type = "cookie", token = "sid=..." }, -- a browser session cookie
+  -- auth = { type = "basic", username = "elastic", password = vim.env.ES_PASSWORD },
+  -- auth = { type = "oauth", client_id = "lens" }, -- see below
   headers = { ["X-Tenant"] = "team-a" }, -- extra headers, values can be functions too
   insecure = false, -- true skips TLS checks
 },
@@ -229,14 +226,14 @@ prod = {
 > [!CAUTION]
 > OAuth is new and not tested with every server yet. It works for my setup, but if it doesn't work for yours, please [open an issue](https://github.com/emrearmagan/lens.nvim/issues).
 
-`auth_method = "oauth"` signs in once in the browser with `:Lens auth <source>`. The token is kept and refreshed.
+`auth = { type = "oauth" }` signs in once in the browser with `:Lens auth <source>`. The token is kept and refreshed.
 The source has to accept bearer tokens from that issuer.
 
 ```lua
 prod = {
   url = "https://kibana.example.com",
-  auth_method = "oauth",
-  oauth = {
+  auth = {
+    type = "oauth",
     issuer = "https://auth.example.com", -- your OAuth or OpenID Connect server, optional when the source names it
     client_id = "lens", -- a public client there
     flow = "browser", -- or "device" to sign in with a code
@@ -254,16 +251,15 @@ prod = {
 > [!CAUTION]
 > MCP is new and not tested with every server yet. If it doesn't work with yours, please [open an issue](https://github.com/emrearmagan/lens.nvim/issues).
 
-Some sources can go through an MCP server instead of their own API. Set `transport = "mcp"` and point `url` at the server.
+Some sources can go through an MCP server instead of their own API. Set `transport = { type = "mcp" }` and point `url` at the server.
 
 ```lua
 elasticsearch = {
   logs = {
     url = "https://mcp.example.com/mcp",
-    transport = "mcp",
+    transport = { type = "mcp" },
     index = "logs-*",
-    auth_method = "oauth", -- see Authentication
-    oauth = { client_id = "lens" }, -- the server names its auth server
+    auth = { type = "oauth", client_id = "lens" }, -- the server names its auth server, see Authentication
   },
 },
 ```
@@ -273,7 +269,7 @@ elasticsearch = {
 | elasticsearch | a `search` tool that takes `index` and the query DSL as an object, and returns the raw search response. The index picker lists the indices and data streams with logs in the time range, or in the default `range` for `all`, and fields come from the logs on screen |
 | opensearch    | the `GenericOpenSearchApiTool` of the [OpenSearch MCP server](https://github.com/opensearch-project/opensearch-mcp-server-py)                                                                                                                                         |
 | victorialogs  | the `query` and `field_names` tools, like the [VictoriaLogs MCP server](https://github.com/VictoriaMetrics/mcp-victorialogs)                                                                                                                                          |
-| loki          | the `query_loki_logs` and `list_loki_label_names` tools of [mcp-grafana](https://github.com/grafana/mcp-grafana). Set `datasource` to the Loki data source's UID if Grafana has more than one                                                                         |
+| loki          | the `query_loki_logs` and `list_loki_label_names` tools of [mcp-grafana](https://github.com/grafana/mcp-grafana). Set `transport.datasource` to the Loki data source's UID if Grafana has more than one                                                               |
 
 </details>
 

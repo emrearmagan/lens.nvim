@@ -8,8 +8,7 @@
 --         grafana = {
 --           url = "http://localhost:3100",
 --           -- org_id = "tenant-1", -- tenant
---           -- transport = "mcp", -- url is mcp-grafana
---           -- datasource = "loki", -- its Loki data source UID, if Grafana has more than one
+--           -- transport = { type = "mcp", datasource = "loki" }, -- url is mcp-grafana, datasource is needed with more than one Loki
 --         },
 --       },
 --     },
@@ -25,11 +24,13 @@ local time = require("lens.core.logs.time")
 local transformers = require("lens.transformers")
 local util = require("lens.core.util")
 
+---@class LensLokiTransport : LensTransport
+---@field datasource? string Grafana data source UID, default the only Loki one
+
 ---@class LensLokiSource : LensHttpSource
 ---@field url string
 ---@field org_id? string Tenant, sent as X-Scope-OrgID
----@field transport? LensTransport Search through the `query_loki_logs` and `list_loki_label_names` tools of mcp-grafana at `url`
----@field datasource? string Grafana data source UID for transport = "mcp", default the only Loki one
+---@field transport? LensLokiTransport Search through the `query_loki_logs` and `list_loki_label_names` tools of mcp-grafana at `url`
 
 local M = { languages = { languages.logql }, transport = "mcp" }
 
@@ -123,7 +124,7 @@ end
 ---@return fun() cancel
 local function get_mcp(source, path, params, on_done)
 	local args = {
-		datasourceUid = source.datasource,
+		datasourceUid = source.transport.datasource,
 		startRfc3339 = rfc3339(params.start),
 		endRfc3339 = rfc3339(params["end"]),
 	}
@@ -156,7 +157,7 @@ end
 ---@param on_done fun(err: string|nil, data: table|nil)
 ---@return fun()|nil cancel
 local function get(source, path, params, on_done)
-	if source.transport == "mcp" then
+	if source.transport and source.transport.type == "mcp" then
 		return get_mcp(source, path, params, on_done)
 	end
 

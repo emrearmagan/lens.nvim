@@ -83,7 +83,7 @@ describe("victorialogs", function()
 			end)
 			return function() end
 		end
-		local over_mcp = vim.tbl_extend("force", source, { transport = "mcp", account_id = 3 })
+		local over_mcp = vim.tbl_extend("force", source, { transport = { type = "mcp" }, account_id = 3 })
 
 		local err, res = search("victorialogs", over_mcp)
 		assert.is_nil(err)

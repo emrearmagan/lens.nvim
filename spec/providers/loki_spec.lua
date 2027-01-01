@@ -140,7 +140,7 @@ describe("loki", function()
 			end)
 			return function() end
 		end
-		local over_mcp = vim.tbl_extend("force", source, { transport = "mcp", datasource = "loki" })
+		local over_mcp = vim.tbl_extend("force", source, { transport = { type = "mcp", datasource = "loki" } })
 		local range = { from = 1767000000000, to = 1767000060000 }
 
 		local err, res = search("loki", over_mcp, { size = 10, range = range })

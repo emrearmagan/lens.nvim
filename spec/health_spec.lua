@@ -42,7 +42,7 @@ describe("health", function()
 				docker = {
 					api = { container = "api", transform = { { "nope" } } },
 					web = { container = "web", views = { { query = "no name" } } },
-					shell = { container = "shell", transport = "mcp" },
+					shell = { container = "shell", transport = { type = "mcp" } },
 				},
 				loki = {
 					web = { url = "http://loki:3100" },
@@ -72,7 +72,7 @@ describe("health", function()
 	it("passes a good config", function()
 		local sources = {
 			victorialogs = { home = { url = "http://vl:9428" } },
-			elasticsearch = { logs = { url = "https://mcp.test/mcp", transport = "mcp" } },
+			elasticsearch = { logs = { url = "https://mcp.test/mcp", transport = { type = "mcp" } } },
 		}
 		assert.are.same({}, check({ sources = sources }, "error"))
 		assert.is_true(vim.tbl_contains(reports, "ok: victorialogs.home"))

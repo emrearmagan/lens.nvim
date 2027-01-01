@@ -132,7 +132,7 @@ describe("elasticsearch", function()
 			end)
 			return function() end
 		end
-		local over_mcp = vim.tbl_extend("force", source, { transport = "mcp" })
+		local over_mcp = vim.tbl_extend("force", source, { transport = { type = "mcp" } })
 
 		answer = { content = { { type = "text", text = vim.json.encode(es_hits(2, 2)) } } }
 		local err, res = search("elasticsearch", over_mcp)
@@ -179,7 +179,7 @@ describe("elasticsearch", function()
 			end)
 			return function() end
 		end
-		local over_mcp = vim.tbl_extend("force", source, { type = "opensearch", transport = "mcp" })
+		local over_mcp = vim.tbl_extend("force", source, { type = "opensearch", transport = { type = "mcp" } })
 
 		local err, res = search("opensearch", over_mcp)
 		assert.is_nil(err)

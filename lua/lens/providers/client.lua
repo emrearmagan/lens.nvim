@@ -46,23 +46,22 @@ end
 ---@return string|nil err
 local function auth_headers(source)
 	local headers = {}
-	local method = source.auth_method
-	if method == "basic" then
-		local basic = source.basic or {}
-		local user, uerr = resolve(basic.username)
-		local pass, perr = resolve(basic.password)
+	local auth = source.auth or {}
+	if auth.type == "basic" then
+		local user, uerr = resolve(auth.username)
+		local pass, perr = resolve(auth.password)
 		if not (user and pass) then
-			return nil, uerr or perr or "auth_method basic needs `basic = { username, password }`"
+			return nil, uerr or perr or "basic auth needs `username` and `password`"
 		end
 		headers.Authorization = "Basic " .. vim.base64.encode(user .. ":" .. pass)
-	elseif method then
-		local header = TOKEN_HEADERS[method]
+	elseif auth.type then
+		local header = TOKEN_HEADERS[auth.type]
 		if not header then
-			return nil, "unknown auth_method: " .. method
+			return nil, "unknown auth type: " .. auth.type
 		end
-		local token, err = resolve(source.token)
+		local token, err = resolve(auth.token)
 		if not token then
-			return nil, err or ("auth_method " .. method .. " needs `token`")
+			return nil, err or (auth.type .. " auth needs `token`")
 		end
 		headers[header[1]] = header[2] .. token
 	end
@@ -114,7 +113,7 @@ end
 ---@param on_done fun(err: string|nil, res: { status: integer, headers: table<string, string[]>, body: string }|nil)
 ---@return fun() cancel
 function M.fetch(source, path, opts, on_done)
-	if source.auth_method ~= "oauth" then
+	if not (source.auth and source.auth.type == "oauth") then
 		return send(source, path, opts, on_done)
 	end
 
@@ -126,7 +125,7 @@ function M.fetch(source, path, opts, on_done)
 			return on_done(err)
 		end
 
-		local bearer = vim.tbl_extend("force", source, { auth_method = "bearer", token = token })
+		local bearer = vim.tbl_extend("force", source, { auth = { type = "bearer", token = token } })
 		cancel = send(bearer, path, opts, function(serr, res)
 			if res and res.status == 401 then
 				oauth.expire(source)

@@ -1,4 +1,4 @@
--- OAuth sign-in for sources with `auth_method = "oauth"`.
+-- OAuth sign-in for sources with `auth = { type = "oauth" }`.
 --
 -- Usage:
 --   oauth.login(source, on_code, on_done)   sign in through the browser, on_code gets the code of the device flow
@@ -9,7 +9,8 @@ local http = require("lens.core.http")
 local logger = require("lens.core.logger")
 local storage = require("lens.core.storage")
 
----@class LensOAuthConfig
+---@class LensOAuth
+---@field type "oauth"
 ---@field issuer? string Without it, the source has to name its auth server
 ---@field client_id string
 ---@field flow? "browser"|"device" "browser" by default
@@ -124,7 +125,7 @@ end
 local function discover(issuer, on_done)
 	local origin, host, rest = issuer:match("^(https?://([^/?#:]+)[^/?#]*)([^?#]*)$")
 	if not origin or not (issuer:find("^https://") or host == "localhost" or host == "127.0.0.1") then
-		return on_done("oauth.issuer must be an https url, or http on localhost, without query or fragment")
+		return on_done("auth.issuer must be an https url, or http on localhost, without query or fragment")
 	end
 	rest = rest:gsub("/+$", "")
 	first({
@@ -142,7 +143,7 @@ end
 ---@param source LensHttpSource
 ---@param on_done fun(err: string|nil, target: LensOAuthTarget|nil)
 local function find_target(source, on_done)
-	local opts = source.oauth or {}
+	local opts = source.auth or {}
 	local scope = opts.scopes and table.concat(opts.scopes, " ")
 	if opts.issuer then
 		return on_done(nil, { issuer = opts.issuer, scope = scope })
@@ -151,7 +152,7 @@ local function find_target(source, on_done)
 	local url = (source.url or ""):gsub("/+$", "")
 	local origin, rest = url:match("^(https?://[^/?#]+)([^?#]*)$")
 	if not origin then
-		return on_done("auth_method oauth needs `oauth.issuer` or the source's `url`")
+		return on_done("OAuth needs `auth.issuer` or the source's `url`")
 	end
 	http.request({ url = url }, function(_, res)
 		-- The 401 can link the metadata and name the scopes to ask for.
@@ -170,7 +171,7 @@ local function find_target(source, on_done)
 			end
 		end, function(err, meta)
 			if not meta then
-				return on_done("No auth server found for the source, set `oauth.issuer` (" .. err .. ")")
+				return on_done("No auth server found for the source, set `auth.issuer` (" .. err .. ")")
 			end
 			local supported = meta.scopes_supported and table.concat(meta.scopes_supported, " ")
 			on_done(nil, {
@@ -190,7 +191,7 @@ local function save(source, base, data)
 	if not data.access_token then
 		return "the answer has no access token"
 	end
-	local opts = source.oauth or {}
+	local opts = source.auth or {}
 	storage.write(path(source), {
 		access_token = data.access_token,
 		refresh_token = data.refresh_token or base.refresh_token,
@@ -256,7 +257,7 @@ local function start(url, stop, on_done)
 end
 
 ---@param source LensHttpSource
----@param opts LensOAuthConfig
+---@param opts LensOAuth
 ---@param target LensOAuthTarget
 ---@param meta table
 ---@param on_done fun(err: string|nil)
@@ -271,7 +272,7 @@ local function browser_login(source, opts, target, meta, on_done)
 		"^http://([^/:]+):(%d+)(/[^?#]*)$"
 	)
 	if not host then
-		return on_done("oauth.redirect_uri must look like http://127.0.0.1:8080/callback")
+		return on_done("auth.redirect_uri must look like http://127.0.0.1:8080/callback")
 	end
 
 	local verifier = base64url(vim.uv.random(32))
@@ -332,7 +333,7 @@ local function browser_login(source, opts, target, meta, on_done)
 end
 
 ---@param source LensHttpSource
----@param opts LensOAuthConfig
+---@param opts LensOAuth
 ---@param target LensOAuthTarget
 ---@param meta table
 ---@param on_code fun(code: string)
@@ -390,9 +391,9 @@ function M.login(source, on_code, on_done)
 		on_done(err)
 	end
 
-	local opts = source.oauth or {}
+	local opts = (source.auth or {}) --[[@as LensOAuth]]
 	if not opts.client_id then
-		return done("auth_method oauth needs `oauth = { client_id = ... }`")
+		return done("OAuth needs `auth.client_id`")
 	end
 	if stop_login then
 		stop_login()
@@ -420,7 +421,7 @@ end
 ---@param on_done fun(err: string|nil, token: string|nil)
 function M.token(source, on_done)
 	on_done = vim.schedule_wrap(on_done)
-	local opts = source.oauth or {}
+	local opts = source.auth or {}
 	local token = storage.read(path(source))
 	-- A token from other settings may belong to another server.
 	if not token or token.issuer ~= opts.issuer or token.client_id ~= opts.client_id or token.url ~= source.url then

@@ -44,7 +44,7 @@ register({
 	name = "auth",
 	run = function(args)
 		local source = config.source(args[1]) --[[@as LensHttpSource|nil]]
-		if not (source and source.auth_method == "oauth") then
+		if not (source and source.auth and source.auth.type == "oauth") then
 			return statusline.notify("Not an OAuth source: " .. tostring(args[1]), "error")
 		end
 		statusline.notify("Signing in to " .. source.name .. " in your browser")
@@ -59,7 +59,7 @@ register({
 		local names = {}
 		local sources = config.sources --[[@as LensHttpSource[] ]]
 		for _, source in ipairs(sources) do
-			if source.auth_method == "oauth" then
+			if source.auth and source.auth.type == "oauth" then
 				names[#names + 1] = source.name
 			end
 		end
