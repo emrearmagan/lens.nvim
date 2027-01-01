@@ -82,6 +82,7 @@ function M.render()
 		result = state.result,
 		histogram = state.histogram,
 		width = vim.api.nvim_win_get_width(state.win),
+		height = vim.api.nvim_win_get_height(state.win),
 	})
 	util.set(state.buf, ns, out.lines, out.hls)
 	state.first = out.first
