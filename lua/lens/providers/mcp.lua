@@ -20,7 +20,7 @@ local M = {}
 
 local VERSION = "2026-07-28"
 local OLD_VERSION = "2025-11-25"
-local CLIENT = { name = "lens.nvim", version = "scm" }
+local CLIENT = { name = "lens.nvim", version = require("lens.version") }
 
 ---@type table<string, LensMcpServer>
 local servers = {}
