@@ -6,6 +6,7 @@
 --   oauth.expire(source)                    mark the token expired, the next request refreshes it
 
 local http = require("lens.core.http")
+local logger = require("lens.core.logger")
 local storage = require("lens.core.storage")
 
 ---@class LensOAuthConfig
@@ -291,9 +292,18 @@ end
 ---@param on_code fun(code: string)
 ---@param on_done fun(err: string|nil)
 function M.login(source, on_code, on_done)
+	local function done(err)
+		if err then
+			logger.error("OAuth sign-in failed", { source = source.name, error = err })
+		else
+			logger.info("OAuth signed in", { source = source.name })
+		end
+		on_done(err)
+	end
+
 	local opts = source.oauth or {}
 	if not (opts.issuer and opts.client_id) then
-		return on_done("auth_method oauth needs `oauth = { issuer = ..., client_id = ... }`")
+		return done("auth_method oauth needs `oauth = { issuer = ..., client_id = ... }`")
 	end
 	if stop_login then
 		stop_login()
@@ -302,13 +312,13 @@ function M.login(source, on_code, on_done)
 	local endpoint = opts.flow == "device" and "device_authorization_endpoint" or "authorization_endpoint"
 	discover(opts.issuer, function(err, meta)
 		if not meta then
-			return on_done(err)
+			return done(err)
 		elseif not (meta[endpoint] and meta.token_endpoint) then
-			return on_done("the issuer's metadata has no " .. endpoint .. " or token_endpoint")
+			return done("the issuer's metadata has no " .. endpoint .. " or token_endpoint")
 		elseif opts.flow == "device" then
-			return device_login(source, opts, meta, on_code, on_done)
+			return device_login(source, opts, meta, on_code, done)
 		end
-		browser_login(source, opts, meta, on_done)
+		browser_login(source, opts, meta, done)
 	end)
 end
 
@@ -338,6 +348,9 @@ function M.token(source, on_done)
 	request(token.token_url, grant, function(err, data)
 		refreshing[source.name] = nil
 		err = err or save(source, token.token_url, data, token.refresh_token)
+		if err then
+			logger.error("OAuth refresh failed", { source = source.name, error = err })
+		end
 		for _, done in ipairs(waiting) do
 			if err then
 				done(signed_out(source, err))
