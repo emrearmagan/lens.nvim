@@ -9,8 +9,9 @@
 --           url = "https://es.example.com:9200",
 --           index = "logs-*", -- default "*"
 --           -- time_field = "@timestamp", -- default
---           auth_method = "api_key", -- "api_key", "bearer", "cookie" or "basic"
+--           auth_method = "api_key", -- "api_key", "bearer", "cookie", "basic" or "oauth"
 --           token = vim.env.ES_API_KEY,
+--           -- transport = "mcp", -- url is an MCP server with a search tool
 --         },
 --       },
 --       kibana = {
@@ -24,9 +25,11 @@
 --   })
 
 local client = require("lens.providers.client")
+local config = require("lens.config")
 local http = require("lens.core.http")
 local languages = require("lens.core.languages")
 local kql = require("lens.core.languages.kql_parser")
+local mcp = require("lens.providers.mcp")
 local record = require("lens.core.logs.record")
 local time = require("lens.core.logs.time")
 local transformers = require("lens.transformers")
@@ -35,10 +38,11 @@ local transformers = require("lens.transformers")
 ---@field index? string Index pattern, default "*"
 ---@field time_field? string Default "@timestamp"
 ---@field space? string Kibana only
+---@field transport? LensTransport Go through the MCP server at `url`, its `search` tool or GenericOpenSearchApiTool for OpenSearch
 
 ---@alias LensEsQuery table<string, any> A piece of query DSL
 
-local M = { languages = { languages.kql, languages.lucene } }
+local M = { languages = { languages.kql, languages.lucene }, transport = "mcp" }
 
 local OPS = { [">"] = "gt", [">="] = "gte", ["<"] = "lt", ["<="] = "lte" }
 
@@ -133,6 +137,25 @@ local function time_field(source)
 end
 
 ---@param source LensElasticsearchSource
+---@param range LensRange
+---@return LensEsQuery|nil
+local function range_filter(source, range)
+	if not (range.from or range.to) then
+		return nil
+	end
+
+	return {
+		range = {
+			[time_field(source)] = {
+				gte = range.from and time.iso(range.from) or nil,
+				lte = range.to and time.iso(range.to) or nil,
+				format = "strict_date_optional_time",
+			},
+		},
+	}
+end
+
+---@param source LensElasticsearchSource
 ---@param req LensRequest
 ---@return LensEsQuery|nil body
 ---@return string|nil err
@@ -144,18 +167,7 @@ local function search_body(source, req)
 
 	local field = time_field(source)
 	local filter, must_not = {}, {}
-
-	if req.range.from or req.range.to then
-		filter[#filter + 1] = {
-			range = {
-				[field] = {
-					gte = req.range.from and time.iso(req.range.from) or nil,
-					lte = req.range.to and time.iso(req.range.to) or nil,
-					format = "strict_date_optional_time",
-				},
-			},
-		}
-	end
+	filter[#filter + 1] = range_filter(source, req.range)
 
 	for _, f in ipairs(req.filters) do
 		table.insert(f.negate and must_not or filter, match(f))
@@ -211,7 +223,66 @@ end
 ---@param body LensEsQuery|nil
 ---@param on_done fun(err: string|nil, data: table<string, any>|nil)
 ---@return fun() cancel
+local function send_mcp(source, method, path, body, on_done)
+	if source.type == "opensearch" then
+		local args = { method = method, path = path, body = body }
+		return mcp.call(source, "GenericOpenSearchApiTool", args, function(err, result)
+			if not result then
+				return on_done(err)
+			end
+			-- The response comes after an "OpenSearch API Response (...):" line.
+			local data, jerr = http.json(mcp.text(result):match("\n(.*)") or "")
+			on_done(jerr, data)
+		end)
+	end
+
+	local target = path:match("^/([^/]+)/_search")
+	if not target then
+		vim.schedule(function()
+			on_done("not available over MCP")
+		end)
+		return function() end
+	end
+
+	return mcp.call(source, "search", function(schema)
+		-- The query goes in the object argument, servers call it queryBody or query_body.
+		local args = { index = target }
+		for name, prop in pairs(schema.properties or {}) do
+			if prop.type == "object" then
+				args[name] = body
+			end
+		end
+		return args
+	end, function(err, result)
+		if not result then
+			return on_done(err)
+		end
+
+		local structured = result.structuredContent
+		if type(structured) == "table" and structured.hits then
+			return on_done(nil, structured)
+		end
+		for _, item in ipairs(result.content or {}) do
+			local data = item.type == "text" and http.json(item.text)
+			if data and data.hits then
+				return on_done(nil, data)
+			end
+		end
+		on_done("the MCP search tool has to return the Elasticsearch response")
+	end)
+end
+
+---@param source LensElasticsearchSource
+---@param method string
+---@param path string
+---@param body LensEsQuery|nil
+---@param on_done fun(err: string|nil, data: table<string, any>|nil)
+---@return fun() cancel
 local function send(source, method, path, body, on_done)
+	if source.transport == "mcp" then
+		return send_mcp(source, method, path, body, on_done)
+	end
+
 	local opts = { method = method, json = body }
 
 	if source.type == "kibana" then
@@ -234,6 +305,48 @@ local function send(source, method, path, body, on_done)
 		end
 
 		on_done(jerr, data)
+	end)
+end
+
+-- The MCP search tool can't list indices, so this asks which ones hold docs in the time range.
+---@param source LensElasticsearchSource
+---@param req LensRequest|nil
+---@param on_done fun(err: string|nil, targets: { name: string, description?: string }[]|nil)
+---@return fun() cancel
+local function targets_by_search(source, req, on_done)
+	local range = req and req.range or {}
+	if not (range.from or range.to) then
+		-- Over all logs the aggregation can be too big for the server.
+		range = time.resolve(config.options.range) or {}
+	end
+	local body = {
+		size = 0,
+		query = range_filter(source, range),
+		aggs = { indices = { terms = { field = "_index", size = 500 } } },
+	}
+	return send(source, "POST", "/*/_search", body, function(err, data)
+		if not data then
+			return on_done(err)
+		end
+
+		local buckets = vim.tbl_get(data, "aggregations", "indices", "buckets")
+		if not buckets then
+			return on_done("the MCP search tool sent no aggregations")
+		end
+
+		local out = {}
+		local seen = {}
+		for _, bucket in ipairs(buckets) do
+			-- Backing indices end in the stream name, also behind a lifecycle prefix like partial-.
+			local stream = bucket.key:match("%.ds%-(.-)%-%d%d%d%d%.%d%d%.%d%d%-%d+$")
+			local name = stream or bucket.key
+			if not seen[name] and not name:match("^%.") then
+				seen[name] = true
+				out[#out + 1] = { name = name, description = stream and "data stream" or "index" }
+			end
+		end
+
+		on_done(nil, out)
 	end)
 end
 
@@ -311,9 +424,14 @@ function M.fields(source, req, on_done)
 end
 
 ---@param source LensElasticsearchSource
+---@param req LensRequest|nil
 ---@param on_done fun(err: string|nil, targets: { name: string, description?: string }[]|nil)
 ---@return fun()|nil cancel
-function M.targets(source, on_done)
+function M.targets(source, req, on_done)
+	if source.transport == "mcp" and source.type ~= "opensearch" then
+		return targets_by_search(source, req, on_done)
+	end
+
 	return send(source, "GET", "/_resolve/index/*", nil, function(err, data)
 		if not data then
 			return on_done(err)

@@ -79,7 +79,7 @@ end
 ---@param source LensHttpSource
 ---@param path string
 ---@param opts { method?: string, query?: table<string, any>, headers?: table<string, string>, json?: any, form?: table<string, any> }
----@param on_done fun(err: string|nil, res: { status: integer, body: string }|nil)
+---@param on_done fun(err: string|nil, res: { status: integer, headers: table<string, string[]>, body: string }|nil)
 ---@return fun() cancel
 local function send(source, path, opts, on_done)
 	local headers, err = nil, "the source needs `url`"
@@ -111,7 +111,7 @@ end
 ---@param source LensHttpSource
 ---@param path string
 ---@param opts { method?: string, query?: table<string, any>, headers?: table<string, string>, json?: any, form?: table<string, any> } Its headers win over the source headers
----@param on_done fun(err: string|nil, res: { status: integer, body: string }|nil)
+---@param on_done fun(err: string|nil, res: { status: integer, headers: table<string, string[]>, body: string }|nil)
 ---@return fun() cancel
 function M.fetch(source, path, opts, on_done)
 	if source.auth_method ~= "oauth" then

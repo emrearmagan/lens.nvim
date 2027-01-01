@@ -210,7 +210,7 @@ transform = {}, -- see Transformers below
 ```lua
 prod = {
   url = "https://es.example.com:9200",
-  auth_method = "api_key", -- "api_key", "bearer", "cookie" or "basic"
+  auth_method = "api_key", -- "api_key", "bearer", "cookie", "basic" or "oauth"
   token = vim.env.ES_API_KEY, -- a string, or a function that returns one
   -- For "basic":
   -- basic = { username = "elastic", password = vim.env.ES_PASSWORD },
@@ -218,6 +218,9 @@ prod = {
   insecure = false, -- true skips TLS checks
 },
 ```
+
+> [!CAUTION]
+> OAuth is new and not tested with every server yet. It works for my setup, but if it doesn't work for yours, please [open an issue](https://github.com/emrearmagan/lens.nvim/issues).
 
 `auth_method = "oauth"` signs in once in the browser with `:Lens auth <source>`. The token is kept and refreshed.
 The source has to accept bearer tokens from that issuer.
@@ -227,14 +230,42 @@ prod = {
   url = "https://kibana.example.com",
   auth_method = "oauth",
   oauth = {
-    issuer = "https://auth.example.com", -- your OAuth or OpenID Connect server
+    issuer = "https://auth.example.com", -- your OAuth or OpenID Connect server, optional when the source names it
     client_id = "lens", -- a public client there
     flow = "browser", -- or "device" to sign in with a code
-    callback_port = 8080, -- optional, for a fixed redirect uri http://127.0.0.1:8080/callback
+    redirect_uri = "http://127.0.0.1:8080/callback", -- optional, a fixed one instead of a random port
     scopes = { "openid", "offline_access" }, -- optional
   },
 },
 ```
+
+</details>
+
+<details>
+<summary><strong>MCP</strong></summary>
+
+> [!CAUTION]
+> MCP is new and not tested with every server yet. If it doesn't work with yours, please [open an issue](https://github.com/emrearmagan/lens.nvim/issues).
+
+Some sources can go through an MCP server instead of their own API. Set `transport = "mcp"` and point `url` at the server.
+
+```lua
+elasticsearch = {
+  logs = {
+    url = "https://mcp.example.com/mcp",
+    transport = "mcp",
+    index = "logs-*",
+    auth_method = "oauth", -- see Authentication
+    oauth = { client_id = "lens" }, -- the server names its auth server
+  },
+},
+```
+
+| Source | The server needs |
+| --- | --- |
+| elasticsearch | a `search` tool that takes `index` and the query DSL as an object, and returns the raw search response. The index picker lists the indices and data streams with logs in the time range, or in the default `range` for `all`, and fields come from the logs on screen |
+| opensearch | the `GenericOpenSearchApiTool` of the [OpenSearch MCP server](https://github.com/opensearch-project/opensearch-mcp-server-py) |
+| victorialogs | the `query` and `field_names` tools, like the [VictoriaLogs MCP server](https://github.com/VictoriaMetrics/mcp-victorialogs) |
 
 </details>
 
@@ -262,7 +293,7 @@ require("lens").register_provider("clickhouse", {
   end,
 
   -- Optional. Indices, containers or files to pick from with `gi`, the pick arrives as req.target.
-  targets = function(source, on_done)
+  targets = function(source, req, on_done)
     on_done(nil, { { name = "logs-app", description = "index" } })
   end,
 
