@@ -84,7 +84,7 @@ end
 local statusline = bar.new({
 	render = render,
 	busy = function()
-		return state.source ~= nil and state.result == nil
+		return state.source ~= nil and (state.result == nil or state.histogram == nil)
 	end,
 	on_tick = function()
 		require("lens.dashboard").render()

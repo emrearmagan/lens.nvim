@@ -1,10 +1,10 @@
-local bar = require("lens.ui.statusline")
 local config = require("lens.config")
 local highlight = require("lens.core.logs.highlight")
 local highlights = require("lens.ui.highlights")
 local histogram = require("lens.ui.histogram")
 local icons = require("lens.ui.icons")
 local keymaps = require("lens.core.keymaps")
+local loading = require("lens.ui.loading")
 local record = require("lens.core.logs.record")
 local tbl = require("lens.ui.table")
 local time = require("lens.core.logs.time")
@@ -93,7 +93,8 @@ end
 ---@param hls LensHighlight[]
 ---@param result LensResult|string|nil
 ---@param width integer
-local function status(lines, hls, result, width)
+---@param height integer
+local function status(lines, hls, result, width, height)
 	local function add(text, group)
 		lines[#lines + 1] = text
 		if group then
@@ -117,7 +118,10 @@ local function status(lines, hls, result, width)
 	elseif result then
 		add("  No results", "LensMuted")
 	else
-		local text = bar.spinner() .. " Searching..."
+		local text = loading.bounce(5) .. " Searching..."
+		for _ = #lines + 2, math.floor(height / 2) do
+			add("")
+		end
 		add(string.rep(" ", math.floor((width - util.width(text)) / 2)) .. text)
 	end
 end
@@ -203,7 +207,7 @@ function M.filter_label(filter, max)
 	return filter.field .. ": " .. value
 end
 
----@param opts { view: LensViewConfig, language: LensLanguage, range: string, result: LensResult|string|nil, histogram: LensHistogramBar[]|nil, width: integer }
+---@param opts { view: LensViewConfig, language: LensLanguage, range: string, result: LensResult|string|nil, histogram: LensHistogramBar[]|false|nil, width: integer, height: integer }
 ---@return { lines: string[], hls: LensHighlight[], first: integer|nil, histogram_line: integer|nil }
 function M.render(opts)
 	local lines, hls = { "" }, {}
@@ -212,18 +216,19 @@ function M.render(opts)
 
 	local result = opts.result
 	local records = type(result) == "table" and result.records or {}
+	local bars = opts.histogram
 	local histogram_line
-	if #records > 0 and opts.histogram then
-		local line = " " .. histogram.render(opts.histogram, opts.width - 2)
-		hls[#hls + 1] = { line = #lines, col = 0, end_col = #line, group = "LensAccent" }
+	if bars ~= false and type(result) ~= "string" then
+		local line = " " .. (bars and histogram.render(bars, opts.width - 2) or loading.scan(opts.width - 2))
+		hls[#hls + 1] = { line = #lines, col = 0, end_col = #line, group = bars and "LensAccent" or "LensMuted" }
 		lines[#lines + 1] = line
 		histogram_line = #lines
 	end
 	lines[#lines + 1] = ""
 
 	if #records == 0 then
-		status(lines, hls, result, opts.width)
-		return { lines = lines, hls = hls }
+		status(lines, hls, result, opts.width, opts.height)
+		return { lines = lines, hls = hls, histogram_line = histogram_line }
 	end
 
 	local first = logs(lines, hls, records, opts.view, opts.language, opts.width)

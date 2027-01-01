@@ -1,8 +1,8 @@
 local keymaps = require("lens.core.keymaps")
+local loading = require("lens.ui.loading")
 
 local M = {}
 
-local SPINNER = { "⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏" }
 local GROUPS = { success = "LensFooterSuccess", warn = "LensFooterWarn", error = "LensFooterError" }
 local LEVELS = { warn = vim.log.levels.WARN, error = vim.log.levels.ERROR }
 
@@ -24,7 +24,6 @@ Statusline.__index = Statusline
 
 ---@type LensStatusline[]
 local instances = {}
-local frame = 1
 local lualine_paused = false
 
 ---@return LensStatusline|nil
@@ -90,11 +89,6 @@ function M.help()
 	return keys and M.format({ { keys[1], "LensFooter" }, { "help" } }, " ")
 end
 
----@return string
-function M.spinner()
-	return SPINNER[frame]
-end
-
 ---@param options LensStatuslineOptions
 ---@return LensStatusline
 function M.new(options)
@@ -130,7 +124,6 @@ function Statusline:refresh()
 		80,
 		80,
 		vim.schedule_wrap(function()
-			frame = frame % #SPINNER + 1
 			if not busy() and self.timer then
 				self.timer:stop()
 				self.timer:close()
@@ -174,7 +167,7 @@ function M.render(id)
 
 	local front = {}
 	if s.options.busy and s.options.busy() then
-		front[#front + 1] = { M.spinner() .. " loading", "LensFooterActive" }
+		front[#front + 1] = { loading.bounce(3), "LensFooterActive" }
 	end
 	if s.notice.text ~= "" then
 		front[#front + 1] = { s.notice.text, s.notice.group }

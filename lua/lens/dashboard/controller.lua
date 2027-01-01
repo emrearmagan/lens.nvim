@@ -166,21 +166,22 @@ end
 ---@param req LensRequest
 local function fetch_histogram(req)
 	local provider = providers.get(state.source.type) --[[@as LensProvider]]
-	state.histogram = nil
+	state.histogram_requests.cancel()
 	if not (config.options.ui.histogram and provider.histogram and req.range.from) then
+		state.histogram = false
 		return
 	end
 
 	local range = { from = req.range.from, to = req.range.to or time.now() }
 	local step = histogram.step(range, vim.api.nvim_win_get_width(state.win) - 2)
-	state.requests.run(function(done)
+	state.histogram = nil
+	state.histogram_requests.run(function(done)
 		return provider.histogram(state.source, req, step, done)
 	end, function(err, buckets)
 		if not buckets then
-			return logger.error("Histogram failed", { source = state.source.name, error = err })
+			logger.error("Histogram failed", { source = state.source.name, error = err })
 		end
-
-		state.histogram = histogram.bars(buckets, range, step)
+		state.histogram = buckets and histogram.bars(buckets, range, step) or false
 		require("lens.dashboard").render()
 	end)
 end
