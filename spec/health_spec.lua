@@ -42,18 +42,18 @@ describe("health", function()
 				docker = {
 					api = { container = "api", transform = { { "nope" } } },
 					web = { container = "web", views = { { query = "no name" } } },
+					shell = { container = "shell", transport = "mcp" },
 				},
 				loki = {
 					web = { url = "http://loki:3100" },
-					mcp = { url = "http://loki:3100/mcp", transport = "mcp" },
 				},
 			},
 		}, "error")
 		assert.are.same({
 			"error: docker.api: unknown transform nope",
+			"error: docker.shell: docker can't use transport mcp",
 			"error: docker.web: every view needs a name",
 			"error: graylog.prod: unknown type graylog",
-			"error: loki.mcp: loki can't use transport mcp",
 			"error: loki.web: the name is also used by docker.web",
 			"error: sources.victorialogs: name each source, like victorialogs = { prod = { ... } }",
 		}, errors)

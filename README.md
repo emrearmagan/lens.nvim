@@ -273,6 +273,7 @@ elasticsearch = {
 | elasticsearch | a `search` tool that takes `index` and the query DSL as an object, and returns the raw search response. The index picker lists the indices and data streams with logs in the time range, or in the default `range` for `all`, and fields come from the logs on screen |
 | opensearch    | the `GenericOpenSearchApiTool` of the [OpenSearch MCP server](https://github.com/opensearch-project/opensearch-mcp-server-py)                                                                                                                                         |
 | victorialogs  | the `query` and `field_names` tools, like the [VictoriaLogs MCP server](https://github.com/VictoriaMetrics/mcp-victorialogs)                                                                                                                                          |
+| loki          | the `query_loki_logs` and `list_loki_label_names` tools of [mcp-grafana](https://github.com/grafana/mcp-grafana). Set `datasource` to the Loki data source's UID if Grafana has more than one                                                                         |
 
 </details>
 

@@ -8,6 +8,8 @@
 --         grafana = {
 --           url = "http://localhost:3100",
 --           -- org_id = "tenant-1", -- tenant
+--           -- transport = "mcp", -- url is mcp-grafana
+--           -- datasource = "loki", -- its Loki data source UID, if Grafana has more than one
 --         },
 --       },
 --     },
@@ -16,6 +18,7 @@
 local client = require("lens.providers.client")
 local http = require("lens.core.http")
 local languages = require("lens.core.languages")
+local mcp = require("lens.providers.mcp")
 local parse = require("lens.core.logs.parse")
 local record = require("lens.core.logs.record")
 local time = require("lens.core.logs.time")
@@ -25,8 +28,10 @@ local util = require("lens.core.util")
 ---@class LensLokiSource : LensHttpSource
 ---@field url string
 ---@field org_id? string Tenant, sent as X-Scope-OrgID
+---@field transport? LensTransport Search through the `query_loki_logs` and `list_loki_label_names` tools of mcp-grafana at `url`
+---@field datasource? string Grafana data source UID for transport = "mcp", default the only Loki one
 
-local M = { languages = { languages.logql } }
+local M = { languages = { languages.logql }, transport = "mcp" }
 
 -- Loki needs a stream selector, so an empty query reads every stream with a job label.
 local ALL_STREAMS = '{job=~".+"}'
@@ -104,12 +109,57 @@ local function build(req)
 	return q
 end
 
+---@param nanos string|integer
+---@return string
+local function rfc3339(nanos)
+	nanos = tostring(nanos)
+	return os.date("!%Y-%m-%dT%H:%M:%S.", tonumber(nanos:sub(1, -10))) .. nanos:sub(-9) .. "Z"
+end
+
+---@param source LensLokiSource
+---@param path string
+---@param params table<string, string|integer>
+---@param on_done fun(err: string|nil, data: table|nil)
+---@return fun() cancel
+local function get_mcp(source, path, params, on_done)
+	local args = {
+		datasourceUid = source.datasource,
+		startRfc3339 = rfc3339(params.start),
+		endRfc3339 = rfc3339(params["end"]),
+	}
+	local tool = "list_loki_label_names"
+	if path == "/loki/api/v1/query_range" then
+		tool = "query_loki_logs"
+		args.logql = params.query
+		args.limit = params.limit
+		args.direction = params.direction
+		args.format = "loki" -- the query_range response, as Loki sends it
+	end
+
+	return mcp.call(source, tool, args, function(err, result)
+		if not result then
+			return on_done(err)
+		end
+
+		local data, jerr = http.json(mcp.text(result))
+		-- Label names come as a plain list.
+		if data and tool == "list_loki_label_names" then
+			data = { data = data }
+		end
+		on_done(jerr, data)
+	end)
+end
+
 ---@param source LensLokiSource
 ---@param path string
 ---@param params table<string, string|integer>
 ---@param on_done fun(err: string|nil, data: table|nil)
 ---@return fun()|nil cancel
 local function get(source, path, params, on_done)
+	if source.transport == "mcp" then
+		return get_mcp(source, path, params, on_done)
+	end
+
 	return client.fetch(source, path, {
 		query = params,
 		headers = { ["X-Scope-OrgID"] = source.org_id },
@@ -189,9 +239,11 @@ function M.search(source, req, on_done)
 			end)
 
 			local edge = records[#records]
+			-- mcp-grafana drops the oldest lines past its byte budget, so a short page can have more.
+			local more = #records >= req.size or (data.metadata or {}).resultsTruncated
 			on_done(nil, {
 				records = transformers.run(records, source.transform, source),
-				next = #records >= req.size and (desc and edge.raw.ts or increment(edge.raw.ts)) or nil,
+				next = more and (desc and edge.raw.ts or increment(edge.raw.ts)) or nil,
 				warning = warning,
 			})
 		end)

@@ -329,6 +329,10 @@ https://github.com/opensearch-project/opensearch-mcp-server-py
 VictoriaLogs needs the `query` and `field_names` tools, like the VictoriaLogs
 MCP server: https://github.com/VictoriaMetrics/mcp-victorialogs
 
+Loki uses the `query_loki_logs` and `list_loki_label_names` tools of
+mcp-grafana: https://github.com/grafana/mcp-grafana
+Set `datasource` to the Loki data source's UID if Grafana has more than one.
+
 MCP is new and not tested with every server yet. If it doesn't work for you,
 please open an issue: https://github.com/emrearmagan/lens.nvim/issues
 ==============================================================================
