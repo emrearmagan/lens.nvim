@@ -11,7 +11,7 @@
 --       })
 --     end,
 --     -- fields = function(source, req, on_done) end, -- field names your backend knows, for completion
---     -- targets = function(source, on_done) end, -- indices, containers or files to pick, the pick arrives as req.target
+--     -- targets = function(source, req, on_done) end, -- indices, containers or files to pick, the pick arrives as req.target, req is nil before the first search
 --     -- follow = function(source, req, on_records, on_exit) end, -- new logs that match req, returns stop
 --   })
 --
@@ -50,5 +50,5 @@
 ---@field transport? LensTransport Another way to reach the source, besides its own API
 ---@field search fun(source: LensSource, req: LensRequest, on_done: fun(err: string|nil, result: LensResult|nil)): fun()|nil
 ---@field fields? fun(source: LensSource, req: LensRequest, on_done: fun(err: string|nil, fields: { name: string, type?: string }[]|nil)): fun()|nil Without it, only fields of the logs on screen are known
----@field targets? fun(source: LensSource, on_done: fun(err: string|nil, targets: { name: string, description?: string }[]|nil)) Indices, containers or files to pick from
+---@field targets? fun(source: LensSource, req: LensRequest|nil, on_done: fun(err: string|nil, targets: { name: string, description?: string }[]|nil)) Indices, containers or files to pick from
 ---@field follow? fun(source: LensSource, req: LensRequest, on_records: fun(records: LensRecord[]), on_exit: fun(code: integer, err: string|nil)): fun()|nil Streams new logs that match `req`

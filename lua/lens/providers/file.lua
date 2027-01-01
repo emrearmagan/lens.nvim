@@ -65,9 +65,10 @@ local function to_records(lines, source, path, many)
 end
 
 ---@param source LensFileSource
+---@param _ LensRequest|nil
 ---@param on_done fun(err: string|nil, targets: { name: string, description?: string }[]|nil)
 ---@return fun()|nil cancel
-function M.targets(source, on_done)
+function M.targets(source, _, on_done)
 	vim.schedule(function()
 		on_done(
 			nil,

@@ -307,8 +307,8 @@ Some sources can go through an MCP server instead of their own API. Set
 <
 Elasticsearch needs a `search` tool that takes `index` and the query DSL as
 an object, and returns the raw search response. The index picker lists the
-indices and data streams that hold logs, and fields come from the logs on
-screen.
+indices and data streams with logs in the time range, or in the default
+`range` for `all`, and fields come from the logs on screen.
 
 OpenSearch uses the `GenericOpenSearchApiTool` of the OpenSearch MCP server:
 https://github.com/opensearch-project/opensearch-mcp-server-py
@@ -424,7 +424,7 @@ from any other backend. Its sources go under the name you register it with:
     languages = { require("lens.core.languages").kql },
     search = function(source, req, on_done) end, -- on_done(err, result), may return a cancel function
     fields = function(source, req, on_done) end, -- optional, on_done(err, { { name, type? } })
-    targets = function(source, on_done) end, -- optional, on_done(err, { { name, description? } })
+    targets = function(source, req, on_done) end, -- optional, on_done(err, { { name, description? } })
     follow = function(source, req, on_records, on_exit) end, -- optional, returns stop
   })
 <
