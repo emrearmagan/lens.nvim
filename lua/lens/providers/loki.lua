@@ -145,6 +145,7 @@ local function get_mcp(source, path, params, on_done)
 		args.limit = params.limit
 		args.direction = params.direction
 		args.format = "loki" -- the query_range response, as Loki sends it
+		args.stepSeconds = params.step
 	end
 
 	return mcp.call(source, tool, args, function(err, result)
@@ -281,6 +282,37 @@ function M.search(source, req, on_done)
 
 	return M.fields(source, req, function(_, known)
 		run(unlabeled(req, known))
+	end)
+end
+
+---@param source LensLokiSource
+---@param req LensRequest
+---@param step integer
+---@param on_done fun(err: string|nil, buckets: LensBucket[]|nil)
+---@return fun()|nil cancel
+function M.histogram(source, req, step, on_done)
+	local from, to = bounds(req)
+	local seconds = math.floor(step / 1000)
+	local params = {
+		query = string.format("sum(count_over_time(%s [%ds]))", build(req), seconds),
+		start = ns(from),
+		["end"] = ns(to),
+		step = seconds,
+	}
+
+	return get(source, "/loki/api/v1/query_range", params, function(err, data)
+		if not data then
+			return on_done(err)
+		end
+
+		local buckets = {}
+		for _, series in ipairs(data.data.result) do
+			for _, point in ipairs(series.values) do
+				-- A point counts the logs of the step before it.
+				buckets[#buckets + 1] = { time = math.floor(point[1] * 1000) - step, count = tonumber(point[2]) }
+			end
+		end
+		on_done(nil, buckets)
 	end)
 end
 

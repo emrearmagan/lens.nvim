@@ -7,11 +7,11 @@ local M = {}
 local ARROW = " → "
 local GAP = "    "
 
----@alias LensHelpItem { [1]: LensKeymapActionId|string[], [2]: string, [3]: fun() }
+---@alias LensHelpItem { [1]: LensKeymapActionId|string[], [2]: string, [3]: fun(), [4]: string[]|nil } [4] is the modes, default { "n" }
 
 ---@class LensHelpSection
 ---@field name string
----@field items { keys: string[], desc: string, fn: fun() }[]
+---@field items { keys: string[], desc: string, fn: fun(), mode: string[] }[]
 ---@field hidden? boolean
 
 ---@class LensHelpBlock
@@ -44,7 +44,7 @@ end
 local function unmap(buf, section)
 	for _, item in ipairs(section.items) do
 		for _, key in ipairs(item.keys) do
-			pcall(vim.keymap.del, "n", key, { buffer = buf })
+			pcall(vim.keymap.del, item.mode, key, { buffer = buf })
 		end
 	end
 end
@@ -109,10 +109,11 @@ function M.register(buf, name, items, opts)
 			keys = keymaps.resolve(keys) or {}
 		end
 
-		section.items[#section.items + 1] = { keys = keys, desc = item[2], fn = item[3] }
+		local mode = item[4] or { "n" }
+		section.items[#section.items + 1] = { keys = keys, desc = item[2], fn = item[3], mode = mode }
 		for _, key in ipairs(keys) do
 			vim.keymap.set(
-				"n",
+				mode,
 				key,
 				item[3],
 				{ buffer = buf, nowait = true, silent = true, desc = "Lens: " .. item[2] }

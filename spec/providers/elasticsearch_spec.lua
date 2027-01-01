@@ -231,4 +231,19 @@ describe("elasticsearch", function()
 			end, targets)
 		)
 	end)
+
+	it("counts logs per step", function()
+		serve(function()
+			local buckets = { { key = 1767000000000, doc_count = 3 }, { key = 1767000060000, doc_count = 5 } }
+			return 200, { aggregations = { times = { buckets = buckets } } }
+		end)
+		local filters = { { field = "host", value = "a" } }
+		local err, buckets = call(providers.get("elasticsearch").histogram, source, req({ filters = filters }), 60000)
+		assert.is_nil(err)
+		assert.are.same({ { time = 1767000000000, count = 3 }, { time = 1767000060000, count = 5 } }, buckets)
+		local body = last().json
+		assert.are.equal(0, body.size)
+		assert.are.same({ field = "@timestamp", fixed_interval = "60000ms" }, body.aggs.times.date_histogram)
+		assert.are.same({ { match_phrase = { host = "a" } } }, body.query.bool.filter)
+	end)
 end)

@@ -39,10 +39,9 @@ local function to_records(lines, source)
 end
 
 ---@param source LensCommandSource
----@param req LensRequest
----@param on_done fun(err: string|nil, result: LensResult|nil)
+---@param on_done fun(err: string|nil, records: LensRecord[]|nil)
 ---@return fun()|nil cancel
-function M.search(source, req, on_done)
+local function read(source, on_done)
 	if not source.cmd then
 		vim.schedule(function()
 			on_done("the source needs `cmd`")
@@ -57,8 +56,36 @@ function M.search(source, req, on_done)
 			return on_done(err)
 		end
 
-		local result, serr = search.run(to_records(lines, source), req)
+		on_done(nil, to_records(lines, source))
+	end)
+end
+
+---@param source LensCommandSource
+---@param req LensRequest
+---@param on_done fun(err: string|nil, result: LensResult|nil)
+---@return fun()|nil cancel
+function M.search(source, req, on_done)
+	return read(source, function(err, records)
+		if not records then
+			return on_done(err)
+		end
+		local result, serr = search.run(records, req)
 		on_done(serr, result)
+	end)
+end
+
+---@param source LensCommandSource
+---@param req LensRequest
+---@param step integer
+---@param on_done fun(err: string|nil, buckets: LensBucket[]|nil)
+---@return fun()|nil cancel
+function M.histogram(source, req, step, on_done)
+	return read(source, function(err, records)
+		if not records then
+			return on_done(err)
+		end
+		local buckets, serr = search.histogram(records, req, step)
+		on_done(serr, buckets)
 	end)
 end
 

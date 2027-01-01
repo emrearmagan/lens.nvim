@@ -28,7 +28,7 @@ local util = require("lens.core.util")
 ---@field url string
 ---@field account_id? string|integer Tenant, sent as AccountID
 ---@field project_id? string|integer Tenant, sent as ProjectID
----@field transport? LensTransport Search through the `query` and `field_names` tools of the MCP server at `url`
+---@field transport? LensTransport Search through the `query`, `field_names` and `hits` tools of the MCP server at `url`
 
 local M = { languages = { languages.logsql }, transport = "mcp" }
 
@@ -36,7 +36,11 @@ local M = { languages = { languages.logsql }, transport = "mcp" }
 local BUILTIN = { _stream = true, _stream_id = true, _time = true }
 
 -- The MCP server's tools, by the API path they call.
-local TOOLS = { ["/select/logsql/query"] = "query", ["/select/logsql/field_names"] = "field_names" }
+local TOOLS = {
+	["/select/logsql/query"] = "query",
+	["/select/logsql/field_names"] = "field_names",
+	["/select/logsql/hits"] = "hits",
+}
 
 ---@param name string
 ---@return string
@@ -203,6 +207,36 @@ function M.search(source, req, on_done)
 			records = transformers.run(records, source.transform, source),
 			next = #records >= req.size and (offset + #records) or nil,
 		})
+	end)
+end
+
+---@param source LensVictoriaLogsSource
+---@param req LensRequest
+---@param step integer
+---@param on_done fun(err: string|nil, buckets: LensBucket[]|nil)
+---@return fun()|nil cancel
+function M.histogram(source, req, step, on_done)
+	local filters, pipes = where(req)
+	local form = window(req)
+	form.query = filters .. pipes
+	form.step = step .. "ms"
+
+	return request(source, "/select/logsql/hits", form, function(err, body)
+		if not body then
+			return on_done(err)
+		end
+		local data, jerr = http.json(body)
+		if not data then
+			return on_done(jerr)
+		end
+
+		local buckets = {}
+		for _, hits in ipairs(data.hits or {}) do
+			for i, ts in ipairs(hits.timestamps) do
+				buckets[#buckets + 1] = { time = time.parse(ts), count = hits.values[i] }
+			end
+		end
+		on_done(nil, buckets)
 	end)
 end
 

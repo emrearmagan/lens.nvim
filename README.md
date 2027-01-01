@@ -108,6 +108,7 @@ require("lens").setup({})
     highlights = {}, -- see Highlights below
     fields = { open = false, width = 0.2 },
     inspector = { open = false, width = 0.4 },
+    histogram = true, -- the bars of log counts above the logs
   },
 
   -- See Keymaps below.
@@ -267,7 +268,7 @@ elasticsearch = {
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | elasticsearch | a `search` tool that takes `index` and the query DSL as an object, and returns the raw search response. The index picker lists the indices and data streams with logs in the time range, or in the default `range` for `all`, and fields come from the logs on screen |
 | opensearch    | the `GenericOpenSearchApiTool` of the [OpenSearch MCP server](https://github.com/opensearch-project/opensearch-mcp-server-py)                                                                                                                                         |
-| victorialogs  | the `query` and `field_names` tools, like the [VictoriaLogs MCP server](https://github.com/VictoriaMetrics/mcp-victorialogs)                                                                                                                                          |
+| victorialogs  | the `query`, `field_names` and `hits` tools, like the [VictoriaLogs MCP server](https://github.com/VictoriaMetrics/mcp-victorialogs)                                                                                                                                  |
 | loki          | the `query_loki_logs` and `list_loki_label_names` tools of [mcp-grafana](https://github.com/grafana/mcp-grafana). Set `transport.datasource` to the Loki data source's UID if Grafana has more than one                                                               |
 
 </details>
@@ -304,6 +305,11 @@ require("lens").register_provider("clickhouse", {
   follow = function(source, req, on_records, on_exit)
     -- on_records(records) for new logs that match req, on_exit(code, err) when it ends
     return function() end -- stops it
+  end,
+
+  -- Optional. How many logs match req, per `step` ms, for the bars above the logs.
+  histogram = function(source, req, step, on_done)
+    on_done(nil, { { time = 1767000000000, count = 42 } }) -- time is where the bucket starts
   end,
 })
 
@@ -452,7 +458,7 @@ keymaps = {
   ui = {
     help = "g?", -- keys of the window you're in
     close = "q",
-    select = { "<CR>", "o" }, -- inspect the log, or show a field's values in the fields panel
+    select = { "<CR>", "o" }, -- inspect the log, zoom into the bars under the cursor or a visual selection, or show a field's values in the fields panel
     next_view = "<Tab>", -- next view, or Fields and JSON in the inspector
     previous_view = "<S-Tab>",
     next_page = "]p",

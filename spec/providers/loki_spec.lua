@@ -187,4 +187,19 @@ describe("loki", function()
 		assert.are.equal("job", known[2].name)
 		mcp.call = real_call
 	end)
+
+	it("counts logs per step with count_over_time", function()
+		serve(function()
+			local values = { { 1767000060, "3" }, { 1767000120, "5" } }
+			return 200,
+				{ status = "success", data = { resultType = "matrix", result = { { metric = {}, values = values } } } }
+		end)
+		local range = { from = 1767000000000, to = 1767000120000 }
+		local histogram = require("lens.providers").get("loki").histogram
+		local err, buckets = support.call(histogram, source, support.req({ range = range }), 60000)
+		assert.is_nil(err)
+		assert.are.equal('sum(count_over_time({job=~".+"} [60s]))', last().query.query)
+		assert.are.equal(60, last().query.step)
+		assert.are.same({ { time = 1767000000000, count = 3 }, { time = 1767000060000, count = 5 } }, buckets)
+	end)
 end)

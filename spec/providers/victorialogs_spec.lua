@@ -113,4 +113,16 @@ describe("victorialogs", function()
 		)
 		assert.are.equal('(app) level:="error"', last().form.query)
 	end)
+
+	it("counts logs per step with hits", function()
+		serve(function()
+			local timestamps = { "2026-01-01T00:00:00Z", "2026-01-01T00:01:00Z" }
+			return 200, { hits = { { fields = {}, timestamps = timestamps, values = { 4, 6 }, total = 10 } } }
+		end)
+		local err, buckets = call(providers.get("victorialogs").histogram, source, req({ query = "error" }), 60000)
+		assert.is_nil(err)
+		assert.are.equal("http://vl:9428/select/logsql/hits", last().url)
+		assert.are.same({ query = "(error)", step = "60000ms" }, last().form)
+		assert.are.same({ { time = 1767225600000, count = 4 }, { time = 1767225660000, count = 6 } }, buckets)
+	end)
 end)
