@@ -199,6 +199,19 @@ A range without a start, like `all`, reads one hour, as Loki does.
 Stream labels become fields, and lines are parsed like local logs, see
 |lens-parsers|.
 
+Loki behind Grafana works through Grafana's data source proxy. Use a service
+account token with the Viewer role. The UID is at the end of the data
+source's URL in Grafana.
+>lua
+  loki = {
+    grafana = {
+      url = "https://grafana.example.com/api/datasources/proxy/uid/<uid>",
+      auth_method = "bearer",
+      token = vim.env.GRAFANA_TOKEN,
+    },
+  },
+<
+
 DOCKER                                                           *lens-docker*
 >lua
   docker = {

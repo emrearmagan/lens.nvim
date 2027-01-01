@@ -163,6 +163,13 @@ sources = {
       url = "http://localhost:3100",
       org_id = "tenant-1", -- optional tenant, sent as X-Scope-OrgID
     },
+    -- Loki behind Grafana, through its data source proxy.
+    -- The UID is at the end of the data source's URL in Grafana.
+    grafana = {
+      url = "https://grafana.example.com/api/datasources/proxy/uid/<uid>",
+      auth_method = "bearer",
+      token = vim.env.GRAFANA_TOKEN, -- a service account token with the Viewer role
+    },
   },
   -- Each log gets a `stream` field, "stdout" or "stderr".
   docker = {
@@ -261,11 +268,11 @@ elasticsearch = {
 },
 ```
 
-| Source | The server needs |
-| --- | --- |
+| Source        | The server needs                                                                                                                                                                                                                                                      |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | elasticsearch | a `search` tool that takes `index` and the query DSL as an object, and returns the raw search response. The index picker lists the indices and data streams with logs in the time range, or in the default `range` for `all`, and fields come from the logs on screen |
-| opensearch | the `GenericOpenSearchApiTool` of the [OpenSearch MCP server](https://github.com/opensearch-project/opensearch-mcp-server-py) |
-| victorialogs | the `query` and `field_names` tools, like the [VictoriaLogs MCP server](https://github.com/VictoriaMetrics/mcp-victorialogs) |
+| opensearch    | the `GenericOpenSearchApiTool` of the [OpenSearch MCP server](https://github.com/opensearch-project/opensearch-mcp-server-py)                                                                                                                                         |
+| victorialogs  | the `query` and `field_names` tools, like the [VictoriaLogs MCP server](https://github.com/VictoriaMetrics/mcp-victorialogs)                                                                                                                                          |
 
 </details>
 
@@ -480,7 +487,7 @@ keymaps = {
 
 - [ ] MCP server
 - [ ] ES|QL for Elasticsearch.
-- [ ] More providers: Datadog, CloudWatch, Grafana datasources, Kubernetes without a `command`.
+- [ ] More providers: Datadog, CloudWatch, Grafana data sources besides Loki, Kubernetes without a `command`.
 - [ ] Sort by any field the source can sort on, picked from a list.
 - [ ] Alerts: notify when a followed search matches.
 - [ ] Share a search as a link.
