@@ -4,10 +4,11 @@
 --   logger.info(message, context)    context is a table of extra values
 --   logger.error(message, context)
 --   logger.clear()                   empty the log
+--   logger.path                      the log file
 
 local M = {}
 
-local PATH = vim.fs.joinpath(vim.fn.stdpath("log"), "lens.log")
+M.path = vim.fs.joinpath(vim.fn.stdpath("log"), "lens.log")
 
 local LEVELS = { [vim.log.levels.INFO] = "INFO", [vim.log.levels.ERROR] = "ERROR" }
 
@@ -89,9 +90,9 @@ local log = vim.log.new
 	})
 
 -- vim.log never rotates, so keep one old file around past 1 MB.
-local stat = vim.uv.fs_stat(PATH)
+local stat = vim.uv.fs_stat(M.path)
 if stat and stat.size > 1024 * 1024 then
-	vim.uv.fs_rename(PATH, PATH .. ".old")
+	vim.uv.fs_rename(M.path, M.path .. ".old")
 end
 
 ---@param message any
@@ -111,11 +112,11 @@ function M.error(message, context)
 end
 
 function M.clear()
-	local file = io.open(PATH, "w")
+	local file = io.open(M.path, "w")
 	if file then
 		file:close()
 	end
-	os.remove(PATH .. ".old")
+	os.remove(M.path .. ".old")
 end
 
 return M

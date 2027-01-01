@@ -50,6 +50,17 @@ register({
 })
 
 register({
+	name = "logs",
+	run = function()
+		local path = require("lens.core.logger").path
+		if not vim.uv.fs_stat(path) then
+			return statusline.notify("Nothing logged yet, the log needs Neovim 0.13")
+		end
+		vim.cmd("tabedit " .. vim.fn.fnameescape(path))
+	end,
+})
+
+register({
 	name = "close",
 	run = function()
 		require("lens").close()
