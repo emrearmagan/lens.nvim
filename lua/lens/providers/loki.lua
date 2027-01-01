@@ -110,6 +110,16 @@ local function build(req)
 	return q
 end
 
+---@param labels table<string, string>
+---@return LensFilter[]
+local function stream_filters(labels)
+	local names = vim.tbl_keys(labels)
+	table.sort(names)
+	return vim.tbl_map(function(name)
+		return { field = name, value = labels[name] }
+	end, names)
+end
+
 ---@param nanos string|integer
 ---@return string
 local function rfc3339(nanos)
@@ -163,7 +173,11 @@ local function get(source, path, params, on_done)
 
 	return client.fetch(source, path, {
 		query = params,
-		headers = { ["X-Scope-OrgID"] = source.org_id },
+		headers = {
+			["X-Scope-OrgID"] = source.org_id,
+			-- Keeps the stream labels apart from metadata like detected_level.
+			["X-Loki-Response-Encoding-Flags"] = "categorize-labels",
+		},
 	}, function(err, res)
 		if not res then
 			return on_done(err)
@@ -217,14 +231,24 @@ function M.search(source, req, on_done)
 				return on_done("Lens shows log queries only; this LogQL returns " .. result.resultType)
 			end
 
+			-- Without categorized labels, a stream's labels include its metadata.
+			local categorized = vim.tbl_contains(result.encodingFlags or {}, "categorize-labels")
 			local records = {}
 			for _, stream in ipairs(result.result) do
+				local filters = categorized and stream_filters(stream.stream) or nil
 				for _, value in ipairs(stream.values) do
-					local ts, line = value[1], value[2]
+					local ts, line, labels = value[1], value[2], value[3] or {}
 					local rec = parse.line(line)
-					rec.fields = vim.tbl_extend("keep", rec.fields, stream.stream)
+					rec.fields = vim.tbl_extend(
+						"keep",
+						rec.fields,
+						stream.stream,
+						labels.structuredMetadata or {},
+						labels.parsed or {}
+					)
 					rec.time = tonumber(ts:sub(1, -7)) -- nanoseconds to milliseconds
 					rec.raw = { stream = stream.stream, ts = ts, line = line }
+					rec.stream = filters
 					records[#records + 1] = rec
 				end
 			end

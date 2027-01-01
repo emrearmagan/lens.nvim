@@ -20,6 +20,7 @@ local KEYS = {
 	{ "logs.follow", "Follow new logs", controller.toggle_follow },
 	{ "logs.sort", "Oldest or newest first", controller.toggle_sort },
 	{ "logs.trace", "Logs of the same request", controller.trace },
+	{ "logs.surrounding", "Logs around this one", controller.surrounding },
 	{ "logs.source", "Switch source", controller.pick_source },
 	{ "logs.target", "Pick an index, container or file", controller.pick_target },
 	{ "ui.next_view", "Next view", util.partial(controller.cycle_view, 1) },

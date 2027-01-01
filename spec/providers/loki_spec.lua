@@ -123,6 +123,30 @@ describe("loki", function()
 		end
 	end)
 
+	it("keeps the stream apart from its metadata", function()
+		serve(function()
+			local meta = { structuredMetadata = { detected_level = "info" } }
+			return 200,
+				{
+					status = "success",
+					data = {
+						resultType = "streams",
+						encodingFlags = { "categorize-labels" },
+						result = {
+							{
+								stream = { job = "app", app = "api" },
+								values = { { entries[1].ts, entries[1].line, meta } },
+							},
+						},
+					},
+				}
+		end)
+		local _, res = search("loki", source, {})
+		assert.are.equal("info", res.records[1].fields.detected_level)
+		assert.are.same({ { field = "app", value = "api" }, { field = "job", value = "app" } }, res.records[1].stream)
+		assert.are.equal("categorize-labels", last().headers["X-Loki-Response-Encoding-Flags"])
+	end)
+
 	it("searches and lists labels through mcp-grafana", function()
 		local mcp = require("lens.providers.mcp")
 		local real_call, calls = mcp.call, {}

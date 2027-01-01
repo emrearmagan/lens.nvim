@@ -190,7 +190,12 @@ function M.search(source, req, on_done)
 			end
 
 			local fields = record.flatten(obj)
-			records[#records + 1] = { time = time.parse(fields._time), fields = fields, raw = obj }
+			records[#records + 1] = {
+				time = time.parse(fields._time),
+				fields = fields,
+				raw = obj,
+				stream = fields._stream and { { field = "_stream", value = fields._stream } },
+			}
 		end
 
 		local offset = req.cursor or 0

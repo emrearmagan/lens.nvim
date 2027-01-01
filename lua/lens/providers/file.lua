@@ -59,6 +59,7 @@ local function to_records(lines, source, path, many)
 		local name = vim.fn.fnamemodify(path, ":t")
 		for _, rec in ipairs(records) do
 			rec.fields.file = name
+			rec.stream = { { field = "file", value = name } }
 		end
 	end
 	return transformers.run(records, source.transform, source)

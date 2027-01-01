@@ -12,11 +12,14 @@
 ---@field first integer|nil
 ---@field following boolean
 ---@field stream fun()|nil
+---@field requests LensRequests
+---@field anchor { view: LensViewConfig, time: integer, fields: table<string, any> }|nil The log the surrounding view is centered on
 local M = {
 	page = 1,
 	cursors = {},
 	search_id = 0,
 	following = false,
+	requests = require("lens.core.requests").new(),
 }
 
 function M.reset()
@@ -27,6 +30,7 @@ function M.reset()
 	M.view = nil
 	M.following = false
 	M.stream = nil
+	M.requests.cancel()
 end
 
 return M
