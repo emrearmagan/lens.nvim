@@ -65,6 +65,7 @@ With vim.pack (Neovim 0.12+):
   require("lens").setup({})
 <
 With no sources configured, `:Lens` opens a demo file with made-up logs.
+`:Lens open demo` opens it any time.
 
 REQUIREMENTS                                               *lens-requirements*
 

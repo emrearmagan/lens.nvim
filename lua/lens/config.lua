@@ -148,6 +148,9 @@ function M.source(name)
 			return s
 		end
 	end
+	if name == "demo" then
+		return require("lens.demo").source()
+	end
 end
 
 return M

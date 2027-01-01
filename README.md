@@ -76,7 +76,7 @@ require("lens").setup({})
 
 > [!TIP]
 > Run `:checkhealth lens` after setup.
-> With no sources configured, `:Lens` opens a demo file with made-up logs.
+> With no sources configured, `:Lens` opens a demo file with made-up logs. `:Lens open demo` opens it any time.
 
 ## Configuration
 
