@@ -7,6 +7,7 @@
 
 local client = require("lens.providers.client")
 local http = require("lens.core.http")
+local logger = require("lens.core.logger")
 
 ---@alias LensMcpFetch fun(opts: table, on_done: fun(err: string|nil, res: { status: integer, headers: table<string, string[]>, body: string }|nil))
 
@@ -244,6 +245,13 @@ end
 ---@param on_done fun(err: string|nil, result: table|nil)
 ---@return fun() cancel
 function M.call(source, name, args, on_done)
+	local function finish(err, result)
+		if err then
+			logger.error("MCP tool call failed", { source = source.name, tool = name, error = err })
+		end
+		on_done(err, result)
+	end
+
 	local cancel, cancelled = function() end, false
 	local function fetch(opts, done)
 		cancel = client.fetch(source, "", opts, function(err, res)
@@ -255,19 +263,19 @@ function M.call(source, name, args, on_done)
 
 	find_tool(fetch, source, name, function(err, tool)
 		if not tool then
-			return on_done(err)
+			return finish(err)
 		end
 		local values = (type(args) == "function" and args(tool.inputSchema or {}) or args) --[[@as table<string, any>]]
 		local headers, herr = param_headers(tool, values)
 		if not headers then
-			return on_done(herr)
+			return finish(herr)
 		end
 		headers["Mcp-Name"] = header_value(name)
 		rpc(fetch, source, "tools/call", { name = name, arguments = values }, headers, function(cerr, result)
 			if result and result.isError then
-				return on_done("MCP tool error: " .. M.text(result))
+				return finish("MCP tool error: " .. M.text(result))
 			end
-			on_done(cerr, result)
+			finish(cerr, result)
 		end)
 	end)
 	return function()
