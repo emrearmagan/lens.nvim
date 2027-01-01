@@ -87,6 +87,25 @@ describe("client", function()
 		)
 	end)
 
+	it("signs oauth sources' requests and refreshes after a 401", function()
+		local oauth = require("lens.core.oauth")
+		local expired = 0
+		oauth.token = function(_, on_done)
+			vim.schedule(function()
+				on_done(nil, "tok")
+			end)
+		end
+		oauth.expire = function()
+			expired = expired + 1
+		end
+		statuses = { 401 }
+		local source = { name = "x", type = "loki", url = "http://loki", auth_method = "oauth" }
+		local _, res = fetch(source)
+		assert.are.equal(401, res.status)
+		assert.are.equal("Bearer tok", sent[1].headers.Authorization)
+		assert.are.equal(1, expired)
+	end)
+
 	it("reports a missing url or token and failing secret functions", function()
 		local source = { name = "x", type = "loki", url = "http://loki" }
 		assert.matches("needs `url`", (fetch({ name = "x", type = "loki" })))

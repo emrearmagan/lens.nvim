@@ -219,6 +219,23 @@ prod = {
 },
 ```
 
+`auth_method = "oauth"` signs in once in the browser with `:Lens auth <source>`. The token is kept and refreshed.
+The source has to accept bearer tokens from that issuer.
+
+```lua
+prod = {
+  url = "https://kibana.example.com",
+  auth_method = "oauth",
+  oauth = {
+    issuer = "https://auth.example.com", -- your OAuth or OpenID Connect server
+    client_id = "lens", -- a public client there
+    flow = "browser", -- or "device" to sign in with a code
+    callback_port = 8080, -- optional, for a fixed redirect uri http://127.0.0.1:8080/callback
+    scopes = { "openid", "offline_access" }, -- optional
+  },
+},
+```
+
 </details>
 
 <details>
@@ -385,7 +402,8 @@ See [all highlight groups](https://github.com/emrearmagan/lens.nvim/blob/main/lu
 
 - `:Lens` opens the source you used last, or the first one by name
 - `:Lens open <source>` opens a source on its first view
-- `:Lens clear` deletes the query history, the last used source and the log
+- `:Lens auth <source>` signs in to an OAuth source in the browser
+- `:Lens clear` deletes the query history, the last used source, sign-ins and the log
 - `:Lens logs` opens the log in a new tab
 - `:Lens close` closes Lens
 

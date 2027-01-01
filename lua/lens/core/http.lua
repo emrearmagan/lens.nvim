@@ -4,6 +4,7 @@
 --   http.request(opts, on_done)   send a request, get { status, body }
 --   http.json(body)               decode a response body
 --   http.error(res)               "HTTP 502: ..." for an error response
+--   http.query_string(params)     encode params as "a=1&b=2"
 --
 -- Example:
 --   http.request({
@@ -31,7 +32,7 @@ end
 
 ---@param params table<string, any>
 ---@return string
-local function query_string(params)
+function M.query_string(params)
 	local keys = vim.tbl_keys(params)
 	table.sort(keys)
 	local parts = {}
@@ -52,7 +53,7 @@ end
 local function curl_config(opts)
 	local url = opts.url
 	if opts.query and next(opts.query) then
-		url = url .. (url:find("?", 1, true) and "&" or "?") .. query_string(opts.query)
+		url = url .. (url:find("?", 1, true) and "&" or "?") .. M.query_string(opts.query)
 	end
 	local headers = vim.deepcopy(opts.headers or {})
 	local body
@@ -60,7 +61,7 @@ local function curl_config(opts)
 		body = vim.json.encode(opts.json)
 		headers["Content-Type"] = headers["Content-Type"] or "application/json"
 	elseif opts.form then
-		body = query_string(opts.form)
+		body = M.query_string(opts.form)
 		headers["Content-Type"] = headers["Content-Type"] or "application/x-www-form-urlencoded"
 	end
 	local lines = {

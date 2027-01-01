@@ -41,11 +41,38 @@ register({
 })
 
 register({
+	name = "auth",
+	run = function(args)
+		local source = config.source(args[1]) --[[@as LensHttpSource|nil]]
+		if not (source and source.auth_method == "oauth") then
+			return statusline.notify("Not an OAuth source: " .. tostring(args[1]), "error")
+		end
+		statusline.notify("Signing in to " .. source.name .. " in your browser")
+		require("lens.core.oauth").login(source, function(code)
+			pcall(vim.fn.setreg, "+", code)
+			statusline.notify("Enter code " .. code .. " in your browser, it's copied")
+		end, function(err)
+			statusline.notify(err or ("Signed in to " .. source.name), err and "error" or nil)
+		end)
+	end,
+	complete = function(arglead)
+		local names = {}
+		local sources = config.sources --[[@as LensHttpSource[] ]]
+		for _, source in ipairs(sources) do
+			if source.auth_method == "oauth" then
+				names[#names + 1] = source.name
+			end
+		end
+		return util.prefixed(names, arglead)
+	end,
+})
+
+register({
 	name = "clear",
 	run = function()
 		require("lens.core.storage").clear()
 		require("lens.core.logger").clear()
-		statusline.notify("Cleared the query history, the last used source and the log")
+		statusline.notify("Cleared the query history, the last used source, sign-ins and the log")
 	end,
 })
 

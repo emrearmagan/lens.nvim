@@ -32,8 +32,9 @@
 
 ---@class LensHttpSource : LensSource
 ---@field url string
----@field auth_method? "api_key"|"bearer"|"cookie"|"basic" How `token` is sent, or "basic" for `basic`
+---@field auth_method? "api_key"|"bearer"|"cookie"|"basic"|"oauth" How `token` is sent, or "basic" for `basic`
 ---@field token? LensSecret
+---@field oauth? LensOAuthConfig
 ---@field basic? { username: LensSecret, password: LensSecret }
 ---@field headers? table<string, LensSecret>
 ---@field insecure? boolean Skip TLS checks
