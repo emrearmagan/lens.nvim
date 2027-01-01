@@ -42,18 +42,18 @@ describe("health", function()
 				docker = {
 					api = { container = "api", transform = { { "nope" } } },
 					web = { container = "web", views = { { query = "no name" } } },
+					shell = { container = "shell", transport = { type = "mcp" } },
 				},
 				loki = {
 					web = { url = "http://loki:3100" },
-					mcp = { url = "http://loki:3100/mcp", transport = "mcp" },
 				},
 			},
 		}, "error")
 		assert.are.same({
 			"error: docker.api: unknown transform nope",
+			"error: docker.shell: docker can't use transport mcp",
 			"error: docker.web: every view needs a name",
 			"error: graylog.prod: unknown type graylog",
-			"error: loki.mcp: loki can't use transport mcp",
 			"error: loki.web: the name is also used by docker.web",
 			"error: sources.victorialogs: name each source, like victorialogs = { prod = { ... } }",
 		}, errors)
@@ -72,7 +72,7 @@ describe("health", function()
 	it("passes a good config", function()
 		local sources = {
 			victorialogs = { home = { url = "http://vl:9428" } },
-			elasticsearch = { logs = { url = "https://mcp.test/mcp", transport = "mcp" } },
+			elasticsearch = { logs = { url = "https://mcp.test/mcp", transport = { type = "mcp" } } },
 		}
 		assert.are.same({}, check({ sources = sources }, "error"))
 		assert.is_true(vim.tbl_contains(reports, "ok: victorialogs.home"))

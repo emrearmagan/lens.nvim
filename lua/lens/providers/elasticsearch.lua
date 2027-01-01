@@ -9,9 +9,8 @@
 --           url = "https://es.example.com:9200",
 --           index = "logs-*", -- default "*"
 --           -- time_field = "@timestamp", -- default
---           auth_method = "api_key", -- "api_key", "bearer", "cookie", "basic" or "oauth"
---           token = vim.env.ES_API_KEY,
---           -- transport = "mcp", -- url is an MCP server with a search tool
+--           auth = { type = "api_key", token = vim.env.ES_API_KEY }, -- or "bearer", "cookie", "basic", "oauth"
+--           -- transport = { type = "mcp" }, -- url is an MCP server with a search tool
 --         },
 --       },
 --       kibana = {
@@ -279,7 +278,7 @@ end
 ---@param on_done fun(err: string|nil, data: table<string, any>|nil)
 ---@return fun() cancel
 local function send(source, method, path, body, on_done)
-	if source.transport == "mcp" then
+	if source.transport and source.transport.type == "mcp" then
 		return send_mcp(source, method, path, body, on_done)
 	end
 
@@ -428,7 +427,7 @@ end
 ---@param on_done fun(err: string|nil, targets: { name: string, description?: string }[]|nil)
 ---@return fun()|nil cancel
 function M.targets(source, req, on_done)
-	if source.transport == "mcp" and source.type ~= "opensearch" then
+	if source.transport and source.transport.type == "mcp" and source.type ~= "opensearch" then
 		return targets_by_search(source, req, on_done)
 	end
 

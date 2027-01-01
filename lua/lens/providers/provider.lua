@@ -32,22 +32,31 @@
 
 ---@class LensHttpSource : LensSource
 ---@field url string
----@field auth_method? "api_key"|"bearer"|"cookie"|"basic"|"oauth" How `token` is sent, or "basic" for `basic`
----@field token? LensSecret
----@field oauth? LensOAuthConfig
----@field basic? { username: LensSecret, password: LensSecret }
+---@field auth? LensAuth
 ---@field headers? table<string, LensSecret>
 ---@field insecure? boolean Skip TLS checks
 ---@field timeout? integer Seconds, default 60
 
+---@alias LensAuth LensTokenAuth|LensBasicAuth|LensOAuth
+
+---@class LensTokenAuth
+---@field type "api_key"|"bearer"|"cookie" How `token` is sent
+---@field token LensSecret
+
+---@class LensBasicAuth
+---@field type "basic"
+---@field username LensSecret
+---@field password LensSecret
+
 ---@class LensLocalSource : LensSource
 ---@field max_lines? integer Newest lines to read. Default 5000
 
----@alias LensTransport "mcp"
+---@class LensTransport
+---@field type "mcp"
 
 ---@class LensProvider
 ---@field languages LensLanguage[] The first is the default
----@field transport? LensTransport Another way to reach the source, besides its own API
+---@field transport? "mcp" Another way to reach the source, besides its own API
 ---@field search fun(source: LensSource, req: LensRequest, on_done: fun(err: string|nil, result: LensResult|nil)): fun()|nil
 ---@field fields? fun(source: LensSource, req: LensRequest, on_done: fun(err: string|nil, fields: { name: string, type?: string }[]|nil)): fun()|nil Without it, only fields of the logs on screen are known
 ---@field targets? fun(source: LensSource, req: LensRequest|nil, on_done: fun(err: string|nil, targets: { name: string, description?: string }[]|nil)) Indices, containers or files to pick from

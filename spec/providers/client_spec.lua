@@ -46,10 +46,10 @@ describe("client", function()
 			fetch(vim.tbl_extend("force", { name = "x", type = "loki", url = "http://loki" }, extra), opts)
 			return sent[#sent].headers
 		end
-		local basic = auth({ auth_method = "basic", basic = { username = "elastic", password = "pw" } })
+		local basic = auth({ auth = { type = "basic", username = "elastic", password = "pw" } })
 		assert.are.equal("Basic " .. vim.base64.encode("elastic:pw"), basic.Authorization)
-		assert.are.equal("ApiKey abc", auth({ auth_method = "api_key", token = "abc" }).Authorization)
-		assert.are.equal("sid=1", auth({ auth_method = "cookie", token = "sid=1" }).Cookie)
+		assert.are.equal("ApiKey abc", auth({ auth = { type = "api_key", token = "abc" } }).Authorization)
+		assert.are.equal("sid=1", auth({ auth = { type = "cookie", token = "sid=1" } }).Cookie)
 		local tenant = auth({
 			headers = {
 				["X-Tenant"] = function()
@@ -58,7 +58,7 @@ describe("client", function()
 			},
 		})
 		assert.are.equal("team-a", tenant["X-Tenant"])
-		assert.is_nil(auth({ token = "abc" }).Authorization)
+		assert.is_nil(auth({}).Authorization)
 		assert.are.equal("b", auth({ headers = { X = "a" } }, { headers = { X = "b" } }).X)
 	end)
 
@@ -69,11 +69,13 @@ describe("client", function()
 			name = "x",
 			type = "loki",
 			url = "http://loki",
-			auth_method = "bearer",
-			token = function()
-				calls = calls + 1
-				return "token-" .. calls
-			end,
+			auth = {
+				type = "bearer",
+				token = function()
+					calls = calls + 1
+					return "token-" .. calls
+				end,
+			},
 		}
 		local _, res = fetch(source)
 		assert.are.equal(401, res.status)
@@ -99,7 +101,7 @@ describe("client", function()
 			expired = expired + 1
 		end
 		statuses = { 401 }
-		local source = { name = "x", type = "loki", url = "http://loki", auth_method = "oauth" }
+		local source = { name = "x", type = "loki", url = "http://loki", auth = { type = "oauth" } }
 		local _, res = fetch(source)
 		assert.are.equal(401, res.status)
 		assert.are.equal("Bearer tok", sent[1].headers.Authorization)
@@ -109,12 +111,14 @@ describe("client", function()
 	it("reports a missing url or token and failing secret functions", function()
 		local source = { name = "x", type = "loki", url = "http://loki" }
 		assert.matches("needs `url`", (fetch({ name = "x", type = "loki" })))
-		assert.matches("needs `token`", (fetch(vim.tbl_extend("force", source, { auth_method = "bearer" }))))
+		assert.matches("needs `token`", (fetch(vim.tbl_extend("force", source, { auth = { type = "bearer" } }))))
 		local failing = vim.tbl_extend("force", source, {
-			auth_method = "api_key",
-			token = function()
-				error("no key in the keychain")
-			end,
+			auth = {
+				type = "api_key",
+				token = function()
+					error("no key in the keychain")
+				end,
+			},
 		})
 		assert.matches("no key in the keychain", (fetch(failing)))
 		assert.are.same({}, sent)

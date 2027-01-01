@@ -1,5 +1,5 @@
--- Calls tools of an MCP server, for sources with `transport = "mcp"`. Talks to the source's url over
--- streamable HTTP, without a session first and with one for servers older than 2026-07-28.
+-- Calls tools of an MCP server, for sources with `transport = { type = "mcp" }`. Talks to the source's
+-- url over streamable HTTP, without a session first and with one for servers older than 2026-07-28.
 --
 -- Usage:
 --   mcp.call(source, tool, args, on_done)   args can be a function that gets the tool's input schema
