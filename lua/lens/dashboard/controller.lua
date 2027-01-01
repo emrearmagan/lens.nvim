@@ -167,7 +167,7 @@ end
 local function fetch_histogram(req)
 	local provider = providers.get(state.source.type) --[[@as LensProvider]]
 	state.histogram = nil
-	if not (provider.histogram and req.range.from) then
+	if not (config.options.ui.histogram and provider.histogram and req.range.from) then
 		return
 	end
 

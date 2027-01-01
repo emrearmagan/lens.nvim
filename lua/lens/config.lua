@@ -64,6 +64,7 @@ M.defaults = {
 		highlights = {},
 		fields = { open = false, width = 0.2 },
 		inspector = { open = false, width = 0.4 },
+		histogram = true,
 	},
 	---@type LensKeymapsConfig
 	keymaps = {

@@ -108,6 +108,7 @@ require("lens").setup({})
     highlights = {}, -- see Highlights below
     fields = { open = false, width = 0.2 },
     inspector = { open = false, width = 0.4 },
+    histogram = true, -- the bars of log counts above the logs
   },
 
   -- See Keymaps below.
