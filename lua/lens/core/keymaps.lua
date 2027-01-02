@@ -35,8 +35,6 @@ local config = require("lens.config")
 ---@field filters? LensKeymapValue
 ---@field toggle_column? LensKeymapValue
 ---@field toggle_fields? LensKeymapValue
----@field move_column_left? LensKeymapValue
----@field move_column_right? LensKeymapValue
 ---@field time_range? LensKeymapValue
 ---@field source? LensKeymapValue
 ---@field target? LensKeymapValue
@@ -68,8 +66,6 @@ local config = require("lens.config")
 ---| "logs.filters"
 ---| "logs.toggle_column"
 ---| "logs.toggle_fields"
----| "logs.move_column_left"
----| "logs.move_column_right"
 ---| "logs.time_range"
 ---| "logs.source"
 ---| "logs.target"

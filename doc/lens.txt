@@ -599,11 +599,11 @@ Set an action to `false` to disable it, or set it to a list to add aliases.
       logs = {
         include = "+", -- filter for the value, in the fields panel and inspector
         exclude = "!", -- filter it out
-        filters = "X", -- remove filters
+        filters = "gf", -- remove filters
         toggle_fields = "f", -- the fields panel
-        toggle_column = "<Space>", -- show or hide a field as a column
+        toggle_column = "x", -- show or hide a field as a column
         time_range = "t",
-        source = "s",
+        source = "gs",
         target = "gi", -- index, container or file
         sort = "S", -- newest or oldest first
         follow = "F", -- new logs as they come. Docker, files and commands stream them, the rest search every 2s
