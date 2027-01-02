@@ -24,7 +24,7 @@ local transformers = require("lens.transformers")
 local util = require("lens.core.util")
 
 ---@class LensCommandSource : LensLocalSource
----@field cmd string[] The command and its arguments
+---@field cmd string[]
 ---@field follow? string[] A command that streams new lines
 ---@field cwd? string
 ---@field env? table<string, string>

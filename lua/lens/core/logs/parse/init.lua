@@ -15,14 +15,12 @@ local time = require("lens.core.logs.time")
 
 local M = {}
 
--- Tried in order, the first one that reads the text wins. Anything else is plain text.
 local FORMATS = {
 	{ name = "json", read = require("lens.core.logs.parse.json") },
 	{ name = "logfmt", read = require("lens.core.logs.parse.logfmt") },
 	{ name = "clf", read = require("lens.core.logs.parse.clf") },
 }
 
--- Where common loggers put the time, checked in this order.
 local TIME_FIELDS =
 	{ "@timestamp", "timestamp", "time", "ts", "_time", "t", "datetime", "date", "asctime", "eventTime" }
 
@@ -50,7 +48,6 @@ function M.flatten(value, prefix, out)
 	return out
 end
 
----Reads the fields in whatever format the text is, and says which one it was.
 ---@param text string
 ---@return LensFields
 ---@return string kind
@@ -81,7 +78,6 @@ function M.line(line, opts)
 		end
 	end
 	local fields, kind = M.fields(line)
-	-- Text and access logs get the whole line as message.
 	if kind == "text" or kind == "clf" then
 		fields.message = fields.message or line
 	end
@@ -101,7 +97,6 @@ end
 ---@param opts? { timestamps?: boolean }
 ---@return LensRecord[]
 function M.lines(lines, opts)
-	opts = opts or {}
 	local out = {}
 	for _, line in ipairs(lines) do
 		if line ~= "" and line ~= "\r" then

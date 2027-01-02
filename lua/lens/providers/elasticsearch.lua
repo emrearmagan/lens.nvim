@@ -45,7 +45,7 @@ local M = { languages = { languages.kql, languages.lucene }, transport = "mcp" }
 
 local OPS = { [">"] = "gt", [">="] = "gte", ["<"] = "lt", ["<="] = "lte" }
 
----Escape query_string syntax but keep * wildcards.
+---Keeps * as a wildcard.
 ---@param value string
 ---@return string
 local function escape(value)
@@ -337,11 +337,10 @@ local function targets_by_search(source, req, on_done)
 
 		local buckets = vim.tbl_get(data, "aggregations", "indices", "buckets")
 		if not buckets then
-			return on_done("the MCP search tool sent no aggregations")
+			return on_done("the response has no aggregations")
 		end
 
-		local out = {}
-		local seen = {}
+		local out, seen = {}, {}
 		for _, bucket in ipairs(buckets) do
 			-- Backing indices end in the stream name, also behind a lifecycle prefix like partial-.
 			local stream = bucket.key:match("%.ds%-(.-)%-%d%d%d%d%.%d%d%.%d%d%-%d+$")
@@ -429,7 +428,7 @@ function M.histogram(source, req, step, on_done)
 
 		local buckets = vim.tbl_get(data, "aggregations", "times", "buckets")
 		if not buckets then
-			return on_done("the MCP search tool sent no aggregations")
+			return on_done("the response has no aggregations")
 		end
 
 		local out = {}

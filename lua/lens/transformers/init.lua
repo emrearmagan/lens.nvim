@@ -19,11 +19,8 @@
 
 local M = {}
 
----A registered step: gets one log, its options and the source, returns the log or nil to drop it.
 ---@alias LensTransformer fun(rec: LensRecord, opts: table, source?: LensSource): LensRecord|nil
----Your own function, the same without options.
 ---@alias LensTransformFn fun(rec: LensRecord, source?: LensSource): LensRecord|nil
----A built-in or registered step by name, then its options, like { "extract", field = "log" }.
 ---@alias LensNamedStep { [1]: string, [string]: any }
 ---@alias LensTransformStep LensTransformFn|LensNamedStep
 

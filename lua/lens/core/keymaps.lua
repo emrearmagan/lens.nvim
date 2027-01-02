@@ -12,7 +12,6 @@
 
 local config = require("lens.config")
 
----A key, a list of keys, or false to disable it.
 ---@alias LensKeymapValue string|string[]|false
 
 ---@class LensUIKeymaps

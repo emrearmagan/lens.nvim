@@ -277,7 +277,7 @@ local function browser_login(source, opts, target, meta, on_done)
 
 	local verifier = base64url(vim.uv.random(32))
 	local state = base64url(vim.uv.random(16))
-	local server, redirect_uri, lerr
+	local server, redirect_uri, listen_err
 
 	local function stop()
 		if stop_login == stop then
@@ -288,7 +288,7 @@ local function browser_login(source, opts, target, meta, on_done)
 		end
 	end
 
-	server, lerr = listen(tonumber(port), callback, function(query)
+	server, listen_err = listen(tonumber(port), callback, function(query)
 		stop()
 		-- Check the issuer first, even before an error.
 		if query.iss and query.iss ~= meta.issuer then
@@ -313,7 +313,7 @@ local function browser_login(source, opts, target, meta, on_done)
 		end)
 	end)
 	if not server then
-		return on_done("no port for the callback: " .. lerr)
+		return on_done("no port for the callback: " .. listen_err)
 	end
 
 	redirect_uri = ("http://%s:%d%s"):format(host, server:getsockname().port, callback)

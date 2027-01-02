@@ -30,18 +30,6 @@ local function encode(s)
 	end))
 end
 
----@param params table<string, any>
----@return string
-function M.query_string(params)
-	local keys = vim.tbl_keys(params)
-	table.sort(keys)
-	local parts = {}
-	for _, k in ipairs(keys) do
-		parts[#parts + 1] = encode(k) .. "=" .. encode(params[k])
-	end
-	return table.concat(parts, "&")
-end
-
 ---@param s string
 ---@return string
 local function config_value(s)
@@ -86,6 +74,18 @@ local function curl_config(opts)
 		lines[#lines + 1] = "data-binary = " .. config_value(body)
 	end
 	return table.concat(lines, "\n") .. "\n"
+end
+
+---@param params table<string, any>
+---@return string
+function M.query_string(params)
+	local keys = vim.tbl_keys(params)
+	table.sort(keys)
+	local parts = {}
+	for _, k in ipairs(keys) do
+		parts[#parts + 1] = encode(k) .. "=" .. encode(params[k])
+	end
+	return table.concat(parts, "&")
 end
 
 ---Headers and body go in on stdin, so secrets stay off the process list.

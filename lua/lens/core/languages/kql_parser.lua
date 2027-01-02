@@ -102,7 +102,6 @@ local function tokenize(s)
 	return tokens
 end
 
----Turns tokens into nested tables. A syntax error throws { lens = true, msg = "..." }.
 ---@param tokens table[]
 ---@return LensQueryNode
 local function parse_tokens(tokens)

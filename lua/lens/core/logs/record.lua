@@ -12,7 +12,6 @@ local M = {}
 local LEVELS = { "log.level", "level", "severity", "lvl" }
 local MESSAGES = { "message", "msg", "_msg", "log", "line" }
 
----Turns a field value into text. JSON null becomes "null", lists and objects become JSON.
 ---@param value any
 ---@return string
 function M.tostring(value)
@@ -26,8 +25,6 @@ function M.tostring(value)
 	return tostring(value)
 end
 
----Lists every field the records have and counts how many records have it.
----Known names no record has get a count of 0.
 ---@param records LensRecord[]
 ---@param known? { name: string, type?: string }[] Names to list even when no record has them
 ---@return { name: string, type?: string, count: integer }[]
@@ -57,7 +54,6 @@ function M.fields(records, known)
 	return list
 end
 
----Counts the values of a field, most common first.
 ---@param records LensRecord[]
 ---@param field string
 ---@return { value: any, label: string, count: integer }[]
@@ -92,7 +88,6 @@ function M.top(records, field)
 	return out
 end
 
----Columns for a view without its own: the time, a level and the line.
 ---No message field? Then "document" shows all of them.
 ---@param records LensRecord[]
 ---@return string[]
@@ -112,8 +107,8 @@ function M.columns(records)
 	return level and { "time", level, message } or { "time", message }
 end
 
----Sorts by time. Records without a time stick to the one before them, and equal times
----keep their order, so lines that belong together stay together.
+---Records without a time stick to the one before them, and equal times keep their order,
+---so lines that belong together stay together.
 ---@param records LensRecord[]
 ---@param order "asc"|"desc"
 function M.sort(records, order)

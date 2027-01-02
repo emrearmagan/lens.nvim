@@ -1,5 +1,19 @@
 local M = {}
 
+local PLAIN = {
+	number = false,
+	relativenumber = false,
+	signcolumn = "no",
+	foldcolumn = "0",
+	statuscolumn = "",
+	colorcolumn = "",
+	spell = false,
+	list = false,
+	cursorline = true,
+	winfixbuf = true,
+	fillchars = "eob: ",
+}
+
 ---@param opts { name?: string, filetype?: string, wipe?: boolean }
 ---@return integer
 function M.buffer(opts)
@@ -39,6 +53,12 @@ function M.open(buf, config, options)
 	M.options(win, options or {})
 
 	return win
+end
+
+---@param options table<string, any>
+---@return table<string, any>
+function M.plain(options)
+	return vim.tbl_extend("force", PLAIN, options)
 end
 
 return M

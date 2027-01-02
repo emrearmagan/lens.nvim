@@ -8,6 +8,7 @@
 -- Example:
 --   search.run(records, { query = "level: error", filters = {}, range = {}, sort = "desc", size = 100 })
 --   → { records = { the newest 100 }, total = 120, next = 100 }
+
 local kql = require("lens.core.languages.kql_parser")
 local record = require("lens.core.logs.record")
 local time = require("lens.core.logs.time")
@@ -21,7 +22,6 @@ local function lower(value)
 	return record.tostring(value):lower()
 end
 
----KQL wildcard to an anchored, case-insensitive Lua pattern.
 ---@param value string
 ---@return string
 local function glob(value)
@@ -29,7 +29,6 @@ local function glob(value)
 	return "^" .. escaped .. "$"
 end
 
----The values of a field. A * in the name matches many fields, a list gives many values.
 ---@param rec LensRecord
 ---@param field string
 ---@return any[]
@@ -76,6 +75,10 @@ local function value_matches(v, node)
 	return false
 end
 
+---@param a number|string
+---@param op string
+---@param b number|string
+---@return boolean
 local function compare(a, op, b)
 	if op == ">" then
 		return a > b
@@ -87,7 +90,9 @@ local function compare(a, op, b)
 	return a <= b
 end
 
----Compares as numbers, else as times, else as text.
+---@param v any
+---@param node LensQueryNode
+---@return boolean
 local function range_matches(v, node)
 	local a, b = tonumber(v), tonumber(node.value)
 	if a and b then
@@ -100,7 +105,6 @@ local function range_matches(v, node)
 	return compare(lower(v), node.op, node.value:lower())
 end
 
----An empty query matches everything.
 ---@param rec LensRecord
 ---@param node LensQueryNode|nil
 ---@return boolean
@@ -143,7 +147,6 @@ local function matches(rec, node)
 	return false
 end
 
----A filter without a value only needs the field.
 ---@param rec LensRecord
 ---@param filter LensFilter
 ---@return boolean
@@ -167,8 +170,28 @@ local function filter_matches(rec, filter)
 	return hit
 end
 
----The records that match the query, filters and range of req, in their order.
----Records without a time pass the range.
+---@param ms integer|nil
+---@param range LensRange
+---@return boolean
+local function in_range(ms, range)
+	if not ms then
+		return true
+	end
+	return (not range.from or ms >= range.from) and (not range.to or ms <= range.to)
+end
+
+---@param rec LensRecord
+---@param filters LensFilter[]
+---@return boolean
+local function all_filters_match(rec, filters)
+	for _, filter in ipairs(filters) do
+		if not filter_matches(rec, filter) then
+			return false
+		end
+	end
+	return true
+end
+
 ---@param records LensRecord[]
 ---@param req LensRequest
 ---@return LensRecord[]|nil
@@ -181,26 +204,13 @@ function M.filter(records, req)
 	local range = req.range or {}
 	local out = {}
 	for _, rec in ipairs(records) do
-		local ok = true
-		if rec.time and ((range.from and rec.time < range.from) or (range.to and rec.time > range.to)) then
-			ok = false
-		end
-		if ok then
-			for _, f in ipairs(req.filters) do
-				if not filter_matches(rec, f) then
-					ok = false
-					break
-				end
-			end
-		end
-		if ok and matches(rec, node) then
+		if in_range(rec.time, range) and all_filters_match(rec, req.filters) and matches(rec, node) then
 			out[#out + 1] = rec
 		end
 	end
 	return out, nil
 end
 
----One page of the matching records, sorted by time.
 ---@param records LensRecord[]
 ---@param req LensRequest
 ---@return LensResult|nil
@@ -249,8 +259,8 @@ function M.histogram(records, req, step)
 	return out
 end
 
----Patterns for the text of a match node, in any case. Words match whole words, so watch finds
----file-watch but not watching, and a * stands for more of the word. A phrase keeps its words in order.
+---Words match whole words, so watch finds file-watch but not watching, and a * stands for more
+---of the word. A phrase keeps its words in order.
 ---@param node LensQueryNode
 ---@return string[]
 function M.patterns(node)

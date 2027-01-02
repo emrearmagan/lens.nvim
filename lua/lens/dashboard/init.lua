@@ -26,21 +26,7 @@ local function open_tab()
 	state.tabpage = vim.api.nvim_get_current_tabpage()
 	state.win = vim.api.nvim_get_current_win()
 
-	window.options(state.win, {
-		number = false,
-		relativenumber = false,
-		signcolumn = "no",
-		foldcolumn = "0",
-		statuscolumn = "",
-		colorcolumn = "",
-		spell = false,
-		list = false,
-		wrap = false,
-		cursorline = true,
-		winfixbuf = true,
-		winbar = "",
-		fillchars = "eob: ",
-	})
+	window.options(state.win, window.plain({ wrap = false, winbar = "" }))
 	statusline.attach(state.win)
 
 	vim.api.nvim_create_autocmd("WinClosed", {

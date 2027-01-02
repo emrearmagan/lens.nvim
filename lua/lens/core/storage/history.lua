@@ -14,7 +14,6 @@ local LIMIT = 100
 ---@field total? integer
 ---@field time integer
 
----Newest first.
 ---@return LensHistoryEntry[]
 function M.list()
 	local list = storage.read(FILE)

@@ -1,6 +1,5 @@
 local M = {}
 
----Sources by type, then by name: `victorialogs = { home = { url = ... } }`.
 ---@class LensSources
 ---@field elasticsearch? table<string, LensElasticsearchSource>
 ---@field opensearch? table<string, LensElasticsearchSource>
@@ -12,21 +11,6 @@ local M = {}
 ---@field command? table<string, LensCommandSource>
 ---@field [string] table<string, table> Sources of your own providers
 
----Example:
----  views = {
----    {
----      name = "Errors",
----      key = "1",
----      query = "level: error",
----      language = "kql",
----      filters = { { field = "service", value = "checkout" } },
----      columns = { "time", "service", "message" },
----      widths = { service = 20 },
----      range = "1h",
----      sort = "desc",
----      target = "logs-*",
----    },
----  }
 ---@class LensViewConfig
 ---@field name? string
 ---@field key? string

@@ -28,7 +28,6 @@ local util = require("lens.core.util")
 ---@field datasource? string Grafana data source UID, default the only Loki one
 
 ---@class LensLokiSource : LensHttpSource
----@field url string
 ---@field org_id? string Tenant, sent as X-Scope-OrgID
 ---@field transport? LensLokiTransport Search through the `query_loki_logs` and `list_loki_label_names` tools of mcp-grafana at `url`
 
@@ -44,7 +43,7 @@ local function ns(ms)
 	return string.format("%d000000", ms)
 end
 
----Adds 1 to a nanosecond timestamp. It does not fit in a Lua number, so this works on the string.
+---Nanosecond timestamps don't fit in a Lua number, so this adds 1 to the string.
 ---@param ts string
 ---@return string
 local function increment(ts)
@@ -191,6 +190,28 @@ local function get(source, path, params, on_done)
 	end)
 end
 
+---@param result { result: table[], encodingFlags?: string[] }
+---@return LensRecord[]
+local function to_records(result)
+	-- Without categorized labels, a stream's labels include its metadata.
+	local categorized = vim.tbl_contains(result.encodingFlags or {}, "categorize-labels")
+	local records = {}
+	for _, stream in ipairs(result.result) do
+		local filters = categorized and stream_filters(stream.stream) or nil
+		for _, value in ipairs(stream.values) do
+			local ts, line, labels = value[1], value[2], value[3] or {}
+			local rec = parse.line(line)
+			rec.fields =
+				vim.tbl_extend("keep", rec.fields, stream.stream, labels.structuredMetadata or {}, labels.parsed or {})
+			rec.time = tonumber(ts:sub(1, -7)) -- nanoseconds to milliseconds
+			rec.raw = { stream = stream.stream, ts = ts, line = line }
+			rec.stream = filters
+			records[#records + 1] = rec
+		end
+	end
+	return records
+end
+
 ---@param req LensRequest
 ---@return integer from
 ---@return integer to
@@ -232,27 +253,7 @@ function M.search(source, req, on_done)
 				return on_done("Lens shows log queries only; this LogQL returns " .. result.resultType)
 			end
 
-			-- Without categorized labels, a stream's labels include its metadata.
-			local categorized = vim.tbl_contains(result.encodingFlags or {}, "categorize-labels")
-			local records = {}
-			for _, stream in ipairs(result.result) do
-				local filters = categorized and stream_filters(stream.stream) or nil
-				for _, value in ipairs(stream.values) do
-					local ts, line, labels = value[1], value[2], value[3] or {}
-					local rec = parse.line(line)
-					rec.fields = vim.tbl_extend(
-						"keep",
-						rec.fields,
-						stream.stream,
-						labels.structuredMetadata or {},
-						labels.parsed or {}
-					)
-					rec.time = tonumber(ts:sub(1, -7)) -- nanoseconds to milliseconds
-					rec.raw = { stream = stream.stream, ts = ts, line = line }
-					rec.stream = filters
-					records[#records + 1] = rec
-				end
-			end
+			local records = to_records(result)
 
 			-- Lines of one burst share a millisecond, so sort by the nanosecond strings.
 			-- They all have 19 digits, so string order is time order.

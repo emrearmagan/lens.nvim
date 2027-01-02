@@ -7,7 +7,6 @@
 
 local time = require("lens.core.logs.time")
 
--- Ways people write a level, and the level they mean.
 local LEVEL_WORDS = {
 	trace = "trace",
 	trc = "trace",
@@ -42,7 +41,6 @@ local LEVEL_WORDS = {
 	dpanic = "fatal",
 }
 
----What the first level word in the first few words means, like "warn" for "WRN" or "[warning]".
 ---It has to be uppercase or in brackets, so "error" in a message doesn't count.
 ---@param s string
 ---@return string|nil
@@ -63,10 +61,10 @@ end
 return function(line)
 	local fields = {}
 	local s = line:match("^%s*(.*)$")
-	local bracket = s:sub(1, 1) == "["
-	local ms, stop = time.parse_at(s, bracket and 2 or 1)
+	local start = s:sub(1, 1) == "[" and 2 or 1
+	local ms, stop = time.parse_at(s, start)
 	if ms then
-		fields.time = s:sub(bracket and 2 or 1, stop - 1)
+		fields.time = s:sub(start, stop - 1)
 		s = s:sub(stop)
 	end
 	fields.level = level(s)

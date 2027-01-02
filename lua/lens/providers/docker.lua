@@ -33,7 +33,6 @@ local M = { languages = { languages.kql } }
 ---@return string[]
 local function logs_cmd(source, container, opts)
 	local tail = tostring(opts.tail)
-	local cmd
 	if source.path then
 		if opts.follow then
 			-- Killing `docker exec` leaves tail running in the container, but it closes stdin,
@@ -44,7 +43,7 @@ local function logs_cmd(source, container, opts)
 		end
 		return { "docker", "exec", container, "tail", "-n", tail, source.path }
 	end
-	cmd = { "docker", "logs", "--timestamps", "--tail", tail }
+	local cmd = { "docker", "logs", "--timestamps", "--tail", tail }
 	if opts.follow then
 		cmd[#cmd + 1] = "--follow"
 	else
@@ -73,28 +72,6 @@ local function to_records(lines, source, stream)
 	return transformers.run(records, source.transform, source)
 end
 
----@param _ LensDockerSource
----@param _req LensRequest|nil
----@param on_done fun(err: string|nil, targets: { name: string, description?: string }[]|nil)
----@return fun()|nil cancel
-function M.targets(_, _req, on_done)
-	local cmd = { "docker", "ps", "-a", "--format", "{{json .}}" }
-	return process.run(cmd, {}, function(err, stdout)
-		if err then
-			return on_done(err)
-		end
-		local out = {}
-		for line in stdout:gmatch("[^\n]+") do
-			local c = vim.json.decode(line)
-			out[#out + 1] = { name = c.Names, description = c.Image .. ", " .. c.Status }
-		end
-		table.sort(out, function(a, b)
-			return a.name < b.name
-		end)
-		on_done(nil, out)
-	end)
-end
-
 ---@param source LensDockerSource
 ---@param req LensRequest
 ---@param on_done fun(err: string|nil, records: LensRecord[]|nil)
@@ -117,6 +94,27 @@ local function read(source, req, on_done)
 
 		local records = to_records(util.lines(stdout, max), source, "stdout")
 		on_done(nil, vim.list_extend(records, to_records(util.lines(stderr, max), source, "stderr")))
+	end)
+end
+
+---@param _ LensDockerSource
+---@param on_done fun(err: string|nil, targets: { name: string, description?: string }[]|nil)
+---@return fun()|nil cancel
+function M.targets(_, _, on_done)
+	local cmd = { "docker", "ps", "-a", "--format", "{{json .}}" }
+	return process.run(cmd, {}, function(err, stdout)
+		if err then
+			return on_done(err)
+		end
+		local out = {}
+		for line in stdout:gmatch("[^\n]+") do
+			local c = vim.json.decode(line)
+			out[#out + 1] = { name = c.Names, description = c.Image .. ", " .. c.Status }
+		end
+		table.sort(out, function(a, b)
+			return a.name < b.name
+		end)
+		on_done(nil, out)
 	end)
 end
 

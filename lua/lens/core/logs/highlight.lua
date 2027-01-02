@@ -27,7 +27,6 @@ local function status(first, group)
 	return { pattern = "%f[%w%.:/%-]" .. first .. "%d%d%f[^%w%.:/%-]", group = group }
 end
 
----A level word in any case, like "error", "Error" or "ERROR".
 ---@param word string
 ---@param group string
 ---@return LensHighlightRule

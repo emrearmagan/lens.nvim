@@ -38,7 +38,6 @@ local function header_value(value)
 	return s
 end
 
----Arguments the tool wants in headers too. Only top-level ones.
 ---@param tool table
 ---@param args table<string, any>
 ---@return table<string, string>|nil headers
@@ -64,7 +63,6 @@ local function param_headers(tool, args)
 	return headers
 end
 
----The answer to request `id`, sent as JSON or as an event stream.
 ---@param body string
 ---@param id integer
 ---@return table|nil
@@ -132,7 +130,7 @@ local function post(fetch, server, method, params, headers, on_done)
 	end)
 end
 
----Starts a session, the way servers before 2026-07-28 want it.
+---Servers before 2026-07-28 want a session.
 ---@param fetch LensMcpFetch
 ---@param source LensHttpSource
 ---@param on_done fun(err: string|nil, server: LensMcpServer|nil)
@@ -174,9 +172,7 @@ local function rpc(fetch, source, method, params, headers, on_done)
 				if not fresh then
 					return on_done(cerr)
 				end
-				post(fetch, fresh, method, params, headers, function(perr, presult)
-					on_done(perr, presult)
-				end)
+				post(fetch, fresh, method, params, headers, on_done)
 			end)
 		end)
 	end

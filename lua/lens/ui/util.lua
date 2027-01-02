@@ -130,11 +130,10 @@ function M.yank_record(rec)
 end
 
 ---@param value any
----@return string[] lines
----@return table<integer, string> paths
+---@return string[]
 function M.json(value)
-	local lines, paths = {}, {}
-	local function walk(v, indent, prefix, path, last)
+	local lines = {}
+	local function walk(v, indent, prefix, last)
 		local pad = string.rep("  ", indent)
 		local comma = last and "" or ","
 
@@ -158,20 +157,18 @@ function M.json(value)
 
 			for i, k in ipairs(keys) do
 				local child = list and "" or (vim.json.encode(tostring(k)) .. ": ")
-				local child_path = list and path or (path and (path .. "." .. k) or tostring(k))
-				walk(v[k], indent + 1, child, child_path, i == #keys)
+				walk(v[k], indent + 1, child, i == #keys)
 			end
 
 			lines[#lines + 1] = pad .. (list and "]" or "}") .. comma
 		else
 			local text = type(v) == "table" and (vim.islist(v) and "[]" or "{}") or vim.json.encode(v)
 			lines[#lines + 1] = pad .. prefix .. text .. comma
-			paths[#lines] = path
 		end
 	end
 
-	walk(value, 0, "", nil, true)
-	return lines, paths
+	walk(value, 0, "", true)
+	return lines
 end
 
 return M

@@ -27,7 +27,7 @@ local state = { position = "", json = false, rows = {} }
 
 ---@param rec LensRecord
 ---@return LensInspectorRow[]
-local function rows(rec)
+local function field_rows(rec)
 	local out, pinned = {}, {}
 	for _, name in ipairs(record.columns({ rec })) do
 		if name == "time" then
@@ -52,9 +52,9 @@ local function rows(rec)
 end
 
 ---@param rec LensRecord
----@return { lines: string[], hls: LensHighlight[], breakindent: string, rows: table<integer, LensInspectorRow> }
-local function fields(rec)
-	local list = rows(rec)
+---@return { lines: string[], breakindent: string, rows: table<integer, LensInspectorRow> }
+local function fields_tab(rec)
+	local list = field_rows(rec)
 	local width = #"Field"
 	for _, row in ipairs(list) do
 		width = math.max(width, ui.width(row.label))
@@ -71,18 +71,18 @@ local function fields(rec)
 		end
 	end
 
-	return { lines = lines, hls = {}, breakindent = "column:" .. (width + 4), rows = at }
+	return { lines = lines, breakindent = "column:" .. (width + 4), rows = at }
 end
 
 ---@param rec LensRecord
----@return { lines: string[], hls: LensHighlight[], breakindent: string, rows: table<integer, LensInspectorRow> }
-local function json(rec)
+---@return { lines: string[], breakindent: string, rows: table<integer, LensInspectorRow> }
+local function json_tab(rec)
 	local lines = {}
 	for i, text in ipairs(ui.json(type(rec.raw) == "table" and rec.raw or rec.fields)) do
 		lines[i] = " " .. text
 	end
 
-	return { lines = lines, hls = {}, breakindent = "shift:2", rows = {} }
+	return { lines = lines, breakindent = "shift:2", rows = {} }
 end
 
 local function draw()
@@ -91,11 +91,11 @@ local function draw()
 	end
 
 	local win = state.win --[[@as integer]]
-	local out = { lines = {}, hls = {}, breakindent = "", rows = {} }
+	local out = { lines = {}, breakindent = "", rows = {} }
 	if state.rec then
-		out = state.json and json(state.rec) or fields(state.rec)
+		out = state.json and json_tab(state.rec) or fields_tab(state.rec)
 	end
-	ui.set(vim.api.nvim_win_get_buf(win), ns, out.lines, out.hls)
+	ui.set(vim.api.nvim_win_get_buf(win), ns, out.lines, {})
 	vim.wo[win].breakindentopt = out.breakindent
 	state.rows = out.rows
 
@@ -146,23 +146,11 @@ end
 function M.open(parent, on_filter)
 	local buf = window.buffer({ filetype = "lens-record", wipe = true })
 	local width = math.floor(vim.api.nvim_win_get_width(parent) * config.options.ui.inspector.width)
-	state.win = window.open(buf, { split = "right", win = parent, width = width }, {
-		number = false,
-		relativenumber = false,
-		signcolumn = "no",
-		foldcolumn = "0",
-		statuscolumn = "",
-		colorcolumn = "",
-		spell = false,
-		list = false,
-		wrap = true,
-		linebreak = true,
-		breakindent = true,
-		cursorline = true,
-		winfixwidth = true,
-		winfixbuf = true,
-		fillchars = "eob: ",
-	})
+	state.win = window.open(
+		buf,
+		{ split = "right", win = parent, width = width },
+		window.plain({ wrap = true, linebreak = true, breakindent = true, winfixwidth = true })
+	)
 
 	---@param negate boolean
 	local function filter(negate)
@@ -182,8 +170,8 @@ function M.open(parent, on_filter)
 		{ "logs.exclude", "Filter out the value", util.partial(filter, true) },
 		{ "ui.copy", "Copy the value", copy },
 		{ "ui.copy_record", "Copy the log", copy_log },
-		{ "ui.next_view", "Next view", switch },
-		{ "ui.previous_view", "Previous view", switch },
+		{ "ui.next_view", "Next tab", switch },
+		{ "ui.previous_view", "Previous tab", switch },
 		{ "ui.help", "Show keys", help.show },
 		{ "ui.close", "Close", M.close },
 	})

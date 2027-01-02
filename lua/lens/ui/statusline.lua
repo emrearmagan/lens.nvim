@@ -6,6 +6,7 @@ local M = {}
 
 local GROUPS = { success = "LensFooterSuccess", warn = "LensFooterWarn", error = "LensFooterError" }
 local LEVELS = { warn = vim.log.levels.WARN, error = vim.log.levels.ERROR }
+local SEP = "   "
 
 ---@alias LensSegment { text: string, group?: string, key?: string, short?: string }
 
@@ -70,8 +71,6 @@ local function sync_lualine()
 		end
 	end
 end
-
-local SEP = "   "
 
 ---@param seg LensSegment
 ---@return string

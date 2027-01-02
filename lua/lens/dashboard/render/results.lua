@@ -122,15 +122,15 @@ end
 ---@param width integer
 ---@return integer first
 local function logs(lines, hls, records, view, language, width)
+	local fmt = config.options.ui.time_format
 	local content = display.new(records, {
 		columns = view.columns,
 		query = view.query,
 		language = language,
 		highlights = config.options.ui.highlights,
-		time_format = config.options.ui.time_format,
+		time_format = fmt,
 	})
 	local widths = view.widths or {}
-	local fmt = config.options.ui.time_format
 	local arrow = view.sort == "asc" and icons.ascending or icons.descending
 	local columns = {}
 	for i, name in ipairs(content.columns) do

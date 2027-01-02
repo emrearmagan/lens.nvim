@@ -26,7 +26,6 @@ local transformers = require("lens.transformers")
 local util = require("lens.core.util")
 
 ---@class LensVictoriaLogsSource : LensHttpSource
----@field url string
 ---@field account_id? string|integer Tenant, sent as AccountID
 ---@field project_id? string|integer Tenant, sent as ProjectID
 ---@field transport? LensTransport Search through the `query`, `field_names` and `hits` tools of the MCP server at `url`
@@ -36,7 +35,6 @@ local M = { languages = { languages.logsql }, transport = "mcp" }
 -- Every log has these, and they take their own syntax: _stream:{app="api"}, _time:2026-01-01T10:00:00Z.
 local BUILTIN = { _stream = true, _stream_id = true, _time = true }
 
--- The MCP server's tools, by the API path they call.
 local TOOLS = {
 	["/select/logsql/query"] = "query",
 	["/select/logsql/field_names"] = "field_names",
@@ -63,7 +61,6 @@ local function clause(f)
 	return (f.negate and "-" or "") .. out
 end
 
----Split "filters | pipes" at the first pipe outside quotes.
 ---@param q string
 ---@return string filters
 ---@return string pipes
@@ -90,7 +87,6 @@ local function split(q)
 	return vim.trim(q), ""
 end
 
----The filters of the query plus the filter pills, and the query's pipes.
 ---@param req LensRequest
 ---@return string filters
 ---@return string pipes

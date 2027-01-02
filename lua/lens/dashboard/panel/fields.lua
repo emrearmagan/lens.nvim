@@ -48,7 +48,7 @@ local function derived(name)
 	return false
 end
 
--- Table columns first, then the rest. Filtered fields stay even when the page has none.
+-- Filtered fields stay even when the page has none.
 ---@return string[] names
 ---@return integer columns
 local function names()
@@ -219,22 +219,11 @@ end
 function M.open(parent, on_filter, on_column)
 	local buf = window.buffer({ filetype = "lens-fields", wipe = true })
 	local width = math.floor(vim.api.nvim_win_get_width(parent) * config.options.ui.fields.width)
-	state.win = window.open(buf, { split = "left", win = parent, width = width }, {
-		number = false,
-		relativenumber = false,
-		signcolumn = "no",
-		foldcolumn = "0",
-		statuscolumn = "",
-		colorcolumn = "",
-		spell = false,
-		list = false,
-		wrap = false,
-		cursorline = true,
-		winfixwidth = true,
-		winfixbuf = true,
-		winbar = " Fields",
-		fillchars = "eob: ",
-	})
+	state.win = window.open(
+		buf,
+		{ split = "left", win = parent, width = width },
+		window.plain({ wrap = false, winfixwidth = true, winbar = " Fields" })
+	)
 
 	-- On a field line the filter has no value, so it matches logs that have the field.
 	---@param negate boolean

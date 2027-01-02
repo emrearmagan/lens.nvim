@@ -10,21 +10,21 @@ local kql = require("lens.core.languages.kql_parser")
 local function kql_terms(query)
 	local out = {}
 
-	local function walk(n, negated)
-		if not n then
+	local function walk(node, negated)
+		if not node then
 			return
 		end
 
-		if n.kind == "and" or n.kind == "or" then
-			for _, item in ipairs(n.items) do
+		if node.kind == "and" or node.kind == "or" then
+			for _, item in ipairs(node.items) do
 				walk(item, negated)
 			end
-		elseif n.kind == "not" then
-			walk(n.item, not negated)
-		elseif n.kind == "match" and not negated then
+		elseif node.kind == "not" then
+			walk(node.item, not negated)
+		elseif node.kind == "match" and not negated then
 			-- A lone * matches every log, not a word.
-			if n.value ~= "*" then
-				out[#out + 1] = n
+			if node.value ~= "*" then
+				out[#out + 1] = node
 			end
 		end
 	end
@@ -119,7 +119,6 @@ M.logsql = {
 	},
 }
 
--- Label values always need quotes: {app="api"}.
 ---@type LensLanguage
 M.logql = {
 	name = "logql",
@@ -129,7 +128,6 @@ M.logql = {
 	keywords = { "|=", "!=", "|~", "!~", "|", "json", "logfmt", "line_format", "label_format" },
 }
 
----The words the query searches for, each with its field if it has one.
 ---@param language LensLanguage
 ---@param query string
 ---@return LensQueryNode[]

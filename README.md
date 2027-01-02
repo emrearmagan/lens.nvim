@@ -49,7 +49,7 @@ Search, read and follow logs from Elasticsearch, OpenSearch, Kibana, VictoriaLog
 {
   "emrearmagan/lens.nvim",
   dependencies = {
-    "folke/snacks.nvim",
+    "folke/snacks.nvim", -- optional
   },
   -- See Configuration below
   ---@type LensConfig
@@ -73,15 +73,12 @@ require("lens").setup({})
 
 </details>
 
-<details>
-<summary><strong>Requirements</strong></summary>
+### Requirements
 
-- Neovim: `0.10+`
+- Neovim `>= 0.10`
 - `curl` for Elasticsearch, OpenSearch, Kibana, VictoriaLogs and Loki
 - `docker` for Docker sources
 - `tail` for file sources
-
-</details>
 
 > [!TIP]
 > Run `:checkhealth lens` after setup.
