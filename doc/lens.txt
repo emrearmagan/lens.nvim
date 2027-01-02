@@ -585,7 +585,7 @@ Set an action to `false` to disable it, or set it to a list to add aliases.
       ui = {
         help = "g?", -- keys of the window you're in
         close = "q",
-        select = { "<CR>", "o" }, -- inspect the log, zoom into the bars under the cursor or a visual selection, or show a field's values in the fields panel
+        select = { "<CR>", "o" }, -- open the log, zoom into the bars, show a field's values
         next_view = "<Tab>", -- next view, or Fields and JSON in the inspector
         previous_view = "<S-Tab>",
         next_page = "]p",
@@ -601,6 +601,7 @@ Set an action to `false` to disable it, or set it to a list to add aliases.
         exclude = "!", -- filter it out
         filters = "X", -- remove filters
         toggle_fields = "f", -- the fields panel
+        toggle_column = "<Space>", -- show or hide a field as a column
         time_range = "t",
         source = "s",
         target = "gi", -- index, container or file

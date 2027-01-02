@@ -3,6 +3,7 @@ local util = require("lens.ui.util")
 local M = {}
 
 local MAX_WIDTH = 40
+local MIN_WIDTH = 6
 local MIN_LAST = 10
 
 ---@class LensTable
@@ -27,7 +28,7 @@ function M.render(columns, rows, width)
 		end
 		w = math.min(w, col.max or MAX_WIDTH)
 		widths[i] = w
-		mins[i] = col.max and w or math.min(util.width(col.label), w)
+		mins[i] = col.max and w or math.min(MIN_WIDTH, w)
 		used = used + w
 	end
 

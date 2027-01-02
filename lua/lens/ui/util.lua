@@ -25,16 +25,16 @@ function M.truncate(s, width)
 		return s
 	end
 
-	if width <= 3 then
-		return ("..."):sub(1, width)
+	if width <= 2 then
+		return (".."):sub(1, width)
 	end
 
-	local out = vim.fn.strcharpart(s, 0, width - 3)
-	while M.width(out) > width - 3 do
+	local out = vim.fn.strcharpart(s, 0, width - 2)
+	while M.width(out) > width - 2 do
 		out = vim.fn.strcharpart(out, 0, vim.fn.strchars(out) - 1)
 	end
 
-	return out .. "..."
+	return out .. ".."
 end
 
 ---@param s string

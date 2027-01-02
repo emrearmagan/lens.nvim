@@ -573,12 +573,29 @@ function M.refresh_fields()
 	end
 end
 
+---@param field string
+function M.toggle_column(field)
+	local result = state.result
+	local records = type(result) == "table" and result.records or {}
+	local columns = state.view.columns or record.columns(records)
+	local rest = vim.tbl_filter(function(name)
+		return name ~= field
+	end, columns)
+	if #rest == #columns then
+		-- Before the last column, which gets the room that's left.
+		table.insert(rest, math.max(#rest, 1), field)
+	end
+	state.view.columns = rest
+	require("lens.dashboard").render()
+end
+
 function M.toggle_fields()
 	if fields.is_open() then
 		return fields.close()
 	end
 
-	require("lens.dashboard.statusline").attach(fields.open(state.win, M.filter))
+	local win = fields.open(state.win, M.filter, M.toggle_column)
+	require("lens.dashboard.statusline").attach(win)
 	M.refresh_fields()
 end
 
@@ -626,7 +643,8 @@ function M.toggle_inspector()
 		return
 	end
 
-	require("lens.dashboard.statusline").attach(inspector.open(state.win, M.filter))
+	local win = inspector.open(state.win, M.filter)
+	require("lens.dashboard.statusline").attach(win)
 	M.refresh_inspector()
 end
 

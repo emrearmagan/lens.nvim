@@ -187,17 +187,10 @@ end
 
 local function toggle()
 	local row = row_under_cursor()
-	if not row then
-		return
+	if row then
+		state.open[row.field] = not is_open(row.field)
+		draw()
 	end
-
-	local line = vim.api.nvim_win_get_cursor(0)[1]
-	while state.rows[line - 1] and state.rows[line - 1].field == row.field do
-		line = line - 1
-	end
-	state.open[row.field] = not is_open(row.field)
-	draw()
-	vim.api.nvim_win_set_cursor(0, { line, 0 })
 end
 
 ---@return boolean
@@ -207,8 +200,9 @@ end
 
 ---@param parent integer
 ---@param on_filter fun(filter: LensFilter)
+---@param on_column fun(field: string)
 ---@return integer win
-function M.open(parent, on_filter)
+function M.open(parent, on_filter, on_column)
 	local buf = window.buffer({ filetype = "lens-fields", wipe = true })
 	local width = math.floor(vim.api.nvim_win_get_width(parent) * config.options.ui.fields.width)
 	state.win = window.open(buf, { split = "left", win = parent, width = width }, {
@@ -237,8 +231,16 @@ function M.open(parent, on_filter)
 		end
 	end
 
+	local function column()
+		local row = row_under_cursor()
+		if row then
+			on_column(row.field)
+		end
+	end
+
 	help.register(buf, "Fields", {
 		{ "ui.select", "Show the values", toggle },
+		{ "logs.toggle_column", "Show or hide as a column", column },
 		{ "logs.include", "Filter for the field or value", util.partial(filter, false) },
 		{ "logs.exclude", "Filter out the field or value", util.partial(filter, true) },
 		{ "ui.copy", "Copy the field or value", copy },
