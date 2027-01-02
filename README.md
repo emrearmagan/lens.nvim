@@ -16,7 +16,16 @@ Search, read and follow logs from Elasticsearch, OpenSearch, Kibana, VictoriaLog
   <img alt="Docker" src="https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white">
 </p>
 
-<img alt="demo" src="https://github.com/user-attachments/assets/c6b711d1-5e9a-4fdd-9940-e2c16938413f" />
+<img alt="demo" src="https://github.com/user-attachments/assets/475ae9cc-62b9-40ed-a6c9-f7102e39ea08" />
+
+<div align="center">
+<details>
+<summary>Demo</summary>
+
+<img alt="demo-gif" src="https://github.com/user-attachments/assets/719ef3bd-c5fd-49c4-a635-11ede82efd58" />
+
+</details>
+</div>
 
 > [!CAUTION]
 > **Still in early development, will have breaking changes!**
