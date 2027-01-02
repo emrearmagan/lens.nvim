@@ -380,8 +380,10 @@ local function documents(rand, now, count)
 	local t = now
 
 	while #docs < count do
-		-- Busier recently, sparse further back.
-		t = t - ((#docs < count / 4) and rand(4000) or rand(90000))
+		local minutes = (now - t) / 60000
+		-- Busy in waves for the last 15 minutes, thinning out further back.
+		local slower = math.max(1, (minutes - 12) / 2)
+		t = t - rand(math.min((4800 + 3200 * math.sin(minutes * 1.3)) * slower, 180000))
 		vim.list_extend(docs, request(rand, t))
 	end
 
