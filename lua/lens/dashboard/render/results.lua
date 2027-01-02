@@ -16,12 +16,15 @@ local FILTER_VALUE = 15
 
 ---@param lines string[]
 ---@param hls LensHighlight[]
----@param query string
+---@param view LensViewConfig
+---@param source LensSource
 ---@param language LensLanguage
 ---@param range string
 ---@param width integer
-local function search(lines, hls, query, language, range, width)
-	local right = language.label .. "  " .. icons.clock .. " " .. range .. " "
+local function search(lines, hls, view, source, language, range, width)
+	local query = view.query or ""
+	local place = source.name .. (view.target and (" " .. icons.prompt .. " " .. view.target) or "")
+	local right = place .. "   " .. language.label .. "  " .. icons.clock .. " " .. range .. " "
 	local prefix = " " .. icons.prompt .. " "
 	local room = width - util.width(right)
 	local empty = query == ""
@@ -32,11 +35,15 @@ local function search(lines, hls, query, language, range, width)
 	local line = util.pad(prefix .. body, room) .. right
 
 	local n = #lines
-	local clock = #line - #right + #language.label + 2
-	hls[#hls + 1] = { line = n, col = 1, end_col = 1 + #icons.prompt, group = "LensMuted" }
+	local start = #line - #right
+	local clock = start + #place + 3 + #language.label + 2
+	if view.target then
+		local col = start + #source.name + 1
+		hls[#hls + 1] = { line = n, col = col, end_col = col + #icons.prompt, group = "LensMuted" }
+	end
 	hls[#hls + 1] = { line = n, col = clock, end_col = clock + #icons.clock, group = "LensMuted" }
 	if empty then
-		hls[#hls + 1] = { line = n, col = #prefix, end_col = #prefix + #body, group = "LensMuted" }
+		hls[#hls + 1] = { line = n, col = 1, end_col = #prefix + #body, group = "LensMuted" }
 	end
 	lines[n + 1] = line
 end
@@ -166,11 +173,11 @@ function M.filter_label(filter, max)
 	return filter.field .. ": " .. value
 end
 
----@param opts { view: LensViewConfig, language: LensLanguage, range: string, result: LensResult|string|nil, histogram: LensHistogramBar[]|false|nil, width: integer, height: integer }
+---@param opts { view: LensViewConfig, source: LensSource, language: LensLanguage, range: string, result: LensResult|string|nil, histogram: LensHistogramBar[]|false|nil, width: integer, height: integer }
 ---@return { lines: string[], hls: LensHighlight[], first: integer|nil, histogram_line: integer|nil }
 function M.render(opts)
 	local lines, hls = { "" }, {}
-	search(lines, hls, opts.view.query or "", opts.language, opts.range, opts.width)
+	search(lines, hls, opts.view, opts.source, opts.language, opts.range, opts.width)
 	filters(lines, hls, opts.view.filters or {}, opts.width)
 
 	local result = opts.result

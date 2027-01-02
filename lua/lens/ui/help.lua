@@ -140,6 +140,11 @@ function M.show(buf)
 		end
 	end
 
+	if #blocks == 1 then
+		table.remove(blocks[1].lines, 1)
+		table.remove(blocks[1].hls, 1)
+	end
+
 	local beside = #GAP * (#blocks - 1)
 	local stacked = 0
 	for _, b in ipairs(blocks) do

@@ -77,6 +77,7 @@ function M.render()
 
 	local out = results.render({
 		view = state.view,
+		source = state.source,
 		language = controller.language(),
 		range = controller.range(),
 		result = state.result,

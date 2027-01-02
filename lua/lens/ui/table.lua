@@ -14,12 +14,14 @@ local MIN_WIDTH = 6
 ---@param width integer
 ---@return string
 local function fit(label, width)
+	local from = 1
 	while util.width(label) > width do
-		local cut = label:find("[./]")
-		if not cut then
+		local first, last = label:find("[^./][^./]+[./]", from)
+		if not first then
 			break
 		end
-		label = label:sub(cut + 1)
+		label = label:sub(1, first) .. label:sub(last)
+		from = first + 2
 	end
 	return label
 end
