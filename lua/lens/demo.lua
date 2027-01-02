@@ -251,7 +251,6 @@ local function access_level(status)
 	return status >= 500 and "error" or status >= 400 and "warn" or "info"
 end
 
----What one request is about: who sent it, what it touched and how it ended.
 ---@param rand fun(n: integer): integer
 ---@param route LensDemoRoute
 ---@param level string
@@ -337,7 +336,6 @@ local function document(rand, at, req, name, level, message, err)
 	return doc
 end
 
----The lines of one request that starts at `at`.
 ---@param rand fun(n: integer): integer
 ---@param at integer
 ---@return table<string, any>[]
@@ -370,7 +368,6 @@ local function request(rand, at)
 	return docs
 end
 
----Requests going back in time from `now`, newest first.
 ---@param rand fun(n: integer): integer
 ---@param now integer
 ---@param count integer
@@ -380,8 +377,10 @@ local function documents(rand, now, count)
 	local t = now
 
 	while #docs < count do
-		-- Busier recently, sparse further back.
-		t = t - ((#docs < count / 4) and rand(4000) or rand(90000))
+		local minutes = (now - t) / 60000
+		-- Busy in waves for the last 15 minutes, thinning out further back.
+		local slower = math.max(1, (minutes - 12) / 2)
+		t = t - rand(math.min((4800 + 3200 * math.sin(minutes * 1.3)) * slower, 180000))
 		vim.list_extend(docs, request(rand, t))
 	end
 
@@ -404,7 +403,6 @@ local function keep_writing(rand, path)
 	)
 end
 
----Writes the demo logs to a temp file once and returns a file source that reads it.
 ---@return LensFileSource
 function M.source()
 	if source then

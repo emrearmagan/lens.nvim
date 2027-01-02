@@ -37,7 +37,18 @@ local function is_open(name)
 	return false
 end
 
--- Table columns first, then the rest. Filtered fields stay even when the page has none.
+---@param name string
+---@return boolean
+local function derived(name)
+	for _, rec in ipairs(state.records) do
+		if rec.derived and rec.derived[name] then
+			return true
+		end
+	end
+	return false
+end
+
+-- Filtered fields stay even when the page has none.
 ---@return string[] names
 ---@return integer columns
 local function names()
@@ -134,14 +145,23 @@ local function draw()
 
 	local list, columns = names()
 	for i, name in ipairs(list) do
-		if i == columns + 1 and columns > 0 then
-			lines[#lines + 1] = ""
+		local title = i == 1 and columns > 0 and "Columns"
+			or i == columns + 1 and ("Fields (" .. #list - columns .. ")")
+		if title then
+			if i > 1 then
+				lines[#lines + 1] = ""
+			end
+			hls[#hls + 1] = { line = #lines, col = 0, end_col = #title + 1, group = "LensMuted" }
+			lines[#lines + 1] = " " .. title
 		end
 
 		local open = is_open(name)
 		local icon = open and icons.expanded or icons.collapsed
 		local prefix = " " .. icon .. " "
 		hls[#hls + 1] = { line = #lines, col = 1, end_col = 1 + #icon, group = "LensMuted" }
+		if derived(name) then
+			hls[#hls + 1] = { line = #lines, col = #prefix, end_col = #prefix + #name, group = "LensMuted" }
+		end
 		for _, f in ipairs(state.filters) do
 			if f.field == name and f.value == nil then
 				hls[#hls + 1] =
@@ -181,17 +201,10 @@ end
 
 local function toggle()
 	local row = row_under_cursor()
-	if not row then
-		return
+	if row then
+		state.open[row.field] = not is_open(row.field)
+		draw()
 	end
-
-	local line = vim.api.nvim_win_get_cursor(0)[1]
-	while state.rows[line - 1] and state.rows[line - 1].field == row.field do
-		line = line - 1
-	end
-	state.open[row.field] = not is_open(row.field)
-	draw()
-	vim.api.nvim_win_set_cursor(0, { line, 0 })
 end
 
 ---@return boolean
@@ -201,26 +214,16 @@ end
 
 ---@param parent integer
 ---@param on_filter fun(filter: LensFilter)
+---@param on_column fun(field: string)
 ---@return integer win
-function M.open(parent, on_filter)
+function M.open(parent, on_filter, on_column)
 	local buf = window.buffer({ filetype = "lens-fields", wipe = true })
 	local width = math.floor(vim.api.nvim_win_get_width(parent) * config.options.ui.fields.width)
-	state.win = window.open(buf, { split = "left", win = parent, width = width }, {
-		number = false,
-		relativenumber = false,
-		signcolumn = "no",
-		foldcolumn = "0",
-		statuscolumn = "",
-		colorcolumn = "",
-		spell = false,
-		list = false,
-		wrap = false,
-		cursorline = true,
-		winfixwidth = true,
-		winfixbuf = true,
-		winbar = " Fields",
-		fillchars = "eob: ",
-	})
+	state.win = window.open(
+		buf,
+		{ split = "left", win = parent, width = width },
+		window.plain({ wrap = false, winfixwidth = true, winbar = " Fields" })
+	)
 
 	-- On a field line the filter has no value, so it matches logs that have the field.
 	---@param negate boolean
@@ -231,8 +234,16 @@ function M.open(parent, on_filter)
 		end
 	end
 
+	local function column()
+		local row = row_under_cursor()
+		if row then
+			on_column(row.field)
+		end
+	end
+
 	help.register(buf, "Fields", {
 		{ "ui.select", "Show the values", toggle },
+		{ "logs.toggle_column", "Show or hide as a column", column },
 		{ "logs.include", "Filter for the field or value", util.partial(filter, false) },
 		{ "logs.exclude", "Filter out the field or value", util.partial(filter, true) },
 		{ "ui.copy", "Copy the field or value", copy },

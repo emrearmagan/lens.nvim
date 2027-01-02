@@ -1,15 +1,17 @@
 local keymaps = require("lens.core.keymaps")
 local loading = require("lens.ui.loading")
+local util = require("lens.ui.util")
 
 local M = {}
 
 local GROUPS = { success = "LensFooterSuccess", warn = "LensFooterWarn", error = "LensFooterError" }
 local LEVELS = { warn = vim.log.levels.WARN, error = vim.log.levels.ERROR }
+local SEP = "   "
 
----@alias LensSegment { [1]: string, [2]?: string }
+---@alias LensSegment { text: string, group?: string, key?: string, short?: string }
 
 ---@class LensStatuslineOptions
----@field render fun(win: integer): (string, string)
+---@field render fun(win: integer): (LensSegment[], LensSegment[])
 ---@field busy? fun(): boolean
 ---@field on_tick? fun()
 
@@ -70,23 +72,73 @@ local function sync_lualine()
 	end
 end
 
----@param segments LensSegment[]
----@param sep? string
+---@param seg LensSegment
 ---@return string
-function M.format(segments, sep)
-	local parts = {}
-	for _, seg in ipairs(segments) do
-		local text = seg[1]:gsub("[\r\n]+", " "):gsub("%%", "%%%%")
-		parts[#parts + 1] = "%#" .. (seg[2] or "LensFooterMuted") .. "#" .. text .. "%#LensFooterMuted#"
-	end
-
-	return table.concat(parts, sep or "   ")
+local function plain(seg)
+	local text = (seg.key and (seg.key .. " ") or "") .. seg.text
+	return (text:gsub("[\r\n]+", " "))
 end
 
----@return string|nil
+---@param sides LensSegment[][]
+---@param width integer
+---@return integer
+local function overflow(sides, width)
+	local used = #sides + 1
+	for _, segments in ipairs(sides) do
+		for i, seg in ipairs(segments) do
+			used = used + util.width(plain(seg)) + (i > 1 and #SEP or 0)
+		end
+	end
+	return used - width
+end
+
+---@param sides LensSegment[][]
+---@param width integer
+local function fit(sides, width)
+	if overflow(sides, width) > 0 then
+		for _, segments in ipairs(sides) do
+			for i = #segments, 1, -1 do
+				local seg = segments[i]
+				if seg.short == "" then
+					table.remove(segments, i)
+				elseif seg.short then
+					seg.text = seg.short
+				end
+			end
+		end
+	end
+
+	local over = overflow(sides, width)
+	local widest
+	for _, segments in ipairs(sides) do
+		for _, seg in ipairs(segments) do
+			if not widest or util.width(seg.text) > util.width(widest.text) then
+				widest = seg
+			end
+		end
+	end
+	if over > 0 and widest then
+		widest.text = util.truncate(widest.text, util.width(widest.text) - over)
+	end
+end
+
+---@param segments LensSegment[]
+---@return string
+local function format(segments)
+	local parts = {}
+	for _, seg in ipairs(segments) do
+		local key = seg.key and ("%#LensFooter#" .. seg.key:gsub("%%", "%%%%") .. " ") or ""
+		local text = seg.text:gsub("[\r\n]+", " "):gsub("%%", "%%%%")
+		parts[#parts + 1] = key .. "%#" .. (seg.group or "LensFooterMuted") .. "#" .. text .. "%#LensFooterMuted#"
+	end
+
+	return table.concat(parts, SEP)
+end
+
+---@return LensSegment|nil
 function M.help()
 	local keys = keymaps.resolve("ui.help")
-	return keys and M.format({ { keys[1], "LensFooter" }, { "help" } }, " ")
+	return keys and { text = "help", key = keys[1], short = "" }
 end
 
 ---@param options LensStatuslineOptions
@@ -165,18 +217,16 @@ function M.render(id)
 	local win = tonumber(vim.g.statusline_winid) or vim.api.nvim_get_current_win()
 	local left, right = s.options.render(win)
 
-	local front = {}
-	if s.options.busy and s.options.busy() then
-		front[#front + 1] = { loading.bounce(3), "LensFooterActive" }
-	end
 	if s.notice.text ~= "" then
-		front[#front + 1] = { s.notice.text, s.notice.group }
+		table.insert(right, 1, { text = s.notice.text, group = s.notice.group })
 	end
-	if #front > 0 then
-		right = right == "" and M.format(front) or (M.format(front) .. "   " .. right)
+	if s.options.busy and s.options.busy() then
+		table.insert(right, 1, { text = loading.bounce(3), group = "LensFooterActive" })
 	end
 
-	return "%#LensFooterMuted# " .. left .. "%=" .. right .. " "
+	local width = vim.o.laststatus == 3 and vim.o.columns or vim.api.nvim_win_get_width(win)
+	fit({ left, right }, width)
+	return "%#LensFooterMuted# " .. format(left) .. "%=" .. format(right) .. " "
 end
 
 local group = vim.api.nvim_create_augroup("LensStatusline", { clear = true })

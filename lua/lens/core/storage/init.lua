@@ -1,9 +1,14 @@
 local M = {}
 
+---@return string
+local function dir()
+	return vim.fs.joinpath(vim.fn.stdpath("data"), "lens")
+end
+
 ---@param name string
 ---@return string
 local function path(name)
-	return vim.fs.joinpath(vim.fn.stdpath("data"), "lens", name)
+	return vim.fs.joinpath(dir(), name)
 end
 
 ---@param name string
@@ -19,7 +24,7 @@ function M.read(name)
 end
 
 function M.clear()
-	vim.fn.delete(vim.fs.joinpath(vim.fn.stdpath("data"), "lens"), "rf")
+	vim.fn.delete(dir(), "rf")
 end
 
 ---Writes next to the file and renames, so a crash never leaves half a file.

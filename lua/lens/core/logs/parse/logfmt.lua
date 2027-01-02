@@ -4,7 +4,6 @@
 --   time=... level=error msg="db down" retry=3   time, level, msg, retry
 --   level=info msg=started debug                 level, msg, debug = true
 
----Reads a quoted value, with \" and \n escapes.
 ---@param s string
 ---@param pos integer position after the opening quote
 ---@return string|nil value

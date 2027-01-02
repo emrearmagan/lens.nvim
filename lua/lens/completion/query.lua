@@ -16,8 +16,6 @@ local function quote(value, always)
 	return s
 end
 
----Fields, their values and keywords that fit the word under the cursor.
----With KQL and a record with level = "error": "lev" gives { "level:" }, "level:e" gives { "level:error" }.
 ---@param ctx { language: LensLanguage, records: LensRecord[], known: { name: string, type?: string }[] }
 ---@param arglead string Word under the cursor
 ---@param before string Query text before the cursor

@@ -2,7 +2,7 @@ local logger = require("lens.core.logger")
 
 describe("logger", function()
 	if not vim.log.new then
-		return pending("needs Neovim 0.13")
+		return pending("needs Neovim 0.13", function() end)
 	end
 
 	it("writes without secrets", function()

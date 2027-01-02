@@ -14,7 +14,7 @@ local function snacks()
 	return ok and Snacks.config.input and Snacks.config.input.enabled
 end
 
----Completion entry point for snacks input. Snacks only passes the word under the cursor, so read the line.
+---Snacks only passes the word under the cursor, so read the line.
 ---@param arglead string
 ---@return string[]
 function M.complete(arglead)
@@ -26,8 +26,8 @@ function M.complete(arglead)
 	return active.complete(arglead, before)
 end
 
----vim.ui.input, except with `complete` and no snacks input. Plain input() replaces the whole text
----on Tab, so that case goes through the cmdline as a short-lived user command.
+---Plain input() replaces the whole text on Tab, so completion without snacks goes through the cmdline
+---as a short-lived user command.
 ---@param opts LensPromptOpts
 function M.open(opts)
 	if not opts.complete or snacks() then

@@ -29,7 +29,7 @@ local http = require("lens.core.http")
 local languages = require("lens.core.languages")
 local kql = require("lens.core.languages.kql_parser")
 local mcp = require("lens.providers.mcp")
-local record = require("lens.core.logs.record")
+local parse = require("lens.core.logs.parse")
 local time = require("lens.core.logs.time")
 local transformers = require("lens.transformers")
 
@@ -45,7 +45,7 @@ local M = { languages = { languages.kql, languages.lucene }, transport = "mcp" }
 
 local OPS = { [">"] = "gt", [">="] = "gte", ["<"] = "lt", ["<="] = "lte" }
 
----Escape query_string syntax but keep * wildcards.
+---Keeps * as a wildcard.
 ---@param value string
 ---@return string
 local function escape(value)
@@ -108,7 +108,7 @@ local function match(filter)
 end
 
 ---@param text string
----@param language string
+---@param language LensLanguageName
 ---@return LensEsQuery|nil clause
 ---@return string|nil err
 local function clause_of(text, language)
@@ -337,11 +337,10 @@ local function targets_by_search(source, req, on_done)
 
 		local buckets = vim.tbl_get(data, "aggregations", "indices", "buckets")
 		if not buckets then
-			return on_done("the MCP search tool sent no aggregations")
+			return on_done("the response has no aggregations")
 		end
 
-		local out = {}
-		local seen = {}
+		local out, seen = {}, {}
 		for _, bucket in ipairs(buckets) do
 			-- Backing indices end in the stream name, also behind a lifecycle prefix like partial-.
 			local stream = bucket.key:match("%.ds%-(.-)%-%d%d%d%d%.%d%d%.%d%d%-%d+$")
@@ -360,7 +359,7 @@ end
 ---@param hit { _id: string, _index: string, _source?: table<string, any> }
 ---@return LensRecord
 local function to_record(source, hit)
-	local fields = record.flatten(hit._source or {})
+	local fields = parse.flatten(hit._source or {})
 	fields._id = hit._id
 	fields._index = hit._index
 
@@ -429,7 +428,7 @@ function M.histogram(source, req, step, on_done)
 
 		local buckets = vim.tbl_get(data, "aggregations", "times", "buckets")
 		if not buckets then
-			return on_done("the MCP search tool sent no aggregations")
+			return on_done("the response has no aggregations")
 		end
 
 		local out = {}

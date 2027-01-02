@@ -124,10 +124,8 @@ function M.register(buf, name, items, opts)
 	list[index] = section
 end
 
----@param buf? integer
-function M.show(buf)
-	buf = buf or vim.api.nvim_get_current_buf()
-
+function M.show()
+	local buf = vim.api.nvim_get_current_buf()
 	local blocks, close = {}, { "q", "<Esc>" }
 	for _, section in ipairs(buffers[buf] or {}) do
 		if not section.hidden then
@@ -138,6 +136,11 @@ function M.show(buf)
 				vim.list_extend(close, item.keys)
 			end
 		end
+	end
+
+	if #blocks == 1 then
+		table.remove(blocks[1].lines, 1)
+		table.remove(blocks[1].hls, 1)
 	end
 
 	local beside = #GAP * (#blocks - 1)

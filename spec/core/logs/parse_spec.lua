@@ -16,12 +16,6 @@ describe("parse", function()
 		assert.are.equal("hi", parse.line('{"message":"hi"}').fields.message)
 	end)
 
-	it("parses JSON after a text prefix", function()
-		local rec = parse.line('2025-12-28T15:51:44Z api | {"msg":"hello"}')
-		assert.are.equal("hello", rec.fields.msg)
-		assert.are.equal("2025-12-28T15:51:44Z", rec.fields.time)
-	end)
-
 	it("parses logfmt", function()
 		local rec = parse.line('time=2025-12-28T15:51:44Z level=error msg="db down" retry=3')
 		assert.are.equal("error", rec.fields.level)
@@ -32,36 +26,35 @@ describe("parse", function()
 	it("parses text lines with timestamp and level", function()
 		local line = "2025-12-28T15:51:44Z ERROR worker-2 job failed after retry user=42"
 		local rec = parse.line(line)
-		assert.are.equal("ERROR", rec.fields.level)
+		assert.are.equal("error", rec.fields.level)
 		assert.are.equal("2025-12-28T15:51:44Z", rec.fields.time)
 		assert.are.equal(line, rec.fields.message)
 		assert.are.equal("42", rec.fields.user)
 	end)
 
-	it("parses bracketed, Python, Go and klog levels", function()
-		assert.are.equal("warn", parse.line("[2025-12-28 15:51:44] [warn] disk almost full").fields.level)
-		local k = parse.line("E1228 15:51:44.123456    1234 server.go:42] listen failed")
-		assert.are.equal("E", k.fields.level)
-		assert.are.equal("server.go:42", k.fields.caller)
-		assert.matches("15:51:44.123456$", k.fields.time)
-		assert.are.equal(
-			"I",
-			parse.line("2025/12/28 15:51:44 ...cleanup.go:165:Cleanup() [I] Removed 0 runners").fields.level
-		)
-		assert.are.equal("INFO", parse.line("INFO:root:Starting server").fields.level)
+	it("finds the level in the first words", function()
+		assert.are.equal("warn", parse.line("[2025-12-28 15:51:44] [warning] disk almost full").fields.level)
+		assert.are.equal("info", parse.line("2025-12-28 15:51:44.123 [main] INFO App - started").fields.level)
+		assert.are.equal("warn", parse.line("2025-12-28T15:51:44Z WRN slow").fields.level)
+		assert.is_nil(parse.line("2025-12-28T15:51:44Z connection error, retrying").fields.level)
 	end)
 
-	it("reads syslog and Apache times at the start of a line", function()
+	it("reads syslog lines and Apache and nginx access logs", function()
 		assert.are.equal("Dec 28 15:51:44", parse.line("Dec 28 15:51:44 web sshd[123]: Failed password").fields.time)
-		assert.are.equal(
-			"28/Dec/2025:16:51:44 +0100",
-			parse.line('[28/Dec/2025:16:51:44 +0100] "GET / HTTP/1.1" 200').fields.time
-		)
+		local access =
+			parse.line('127.0.0.1 - - [28/Dec/2025:16:51:44 +0100] "GET /api HTTP/1.1" 503 12 "-" "curl/8.0"')
+		assert.are.same({ "28/Dec/2025:16:51:44 +0100", "GET", "/api", 503, "curl/8.0" }, {
+			access.fields.time,
+			access.fields.method,
+			access.fields.path,
+			access.fields.status,
+			access.fields.user_agent,
+		})
 	end)
 
 	it("strips ANSI colors and docker timestamps", function()
 		local rec = parse.line("2025-12-28T15:51:44.000000001Z \27[31mERROR\27[0m broken", { timestamps = true })
-		assert.are.equal("ERROR", rec.fields.level)
+		assert.are.equal("error", rec.fields.level)
 		assert.are.equal("ERROR broken", rec.fields.message)
 		assert.are.equal(1766937104000, rec.time)
 	end)
@@ -71,12 +64,9 @@ describe("parse", function()
 			"2025-12-28T15:51:44Z ERROR crash",
 			"    at foo (bar.js:1)",
 			"    at baz (qux.js:2)",
-			"Caused by: java.io.IOException",
-			"... 12 more",
 			"2025-12-28T15:51:45Z INFO next",
 		})
 		assert.are.equal(2, #recs)
 		assert.matches("qux.js:2", recs[1].fields.message)
-		assert.matches("12 more", recs[1].fields.message)
 	end)
 end)

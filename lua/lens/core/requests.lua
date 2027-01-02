@@ -8,7 +8,6 @@
 
 local M = {}
 
----Sends a request, calls done once and returns its cancel.
 ---@alias LensRequestStart fun(done: fun(err: string|nil, result: any)): fun()|nil
 
 ---@class LensRequests

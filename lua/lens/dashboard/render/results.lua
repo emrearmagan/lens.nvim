@@ -1,5 +1,5 @@
 local config = require("lens.config")
-local highlight = require("lens.core.logs.highlight")
+local display = require("lens.ui.display")
 local highlights = require("lens.ui.highlights")
 local histogram = require("lens.ui.histogram")
 local icons = require("lens.ui.icons")
@@ -14,33 +14,17 @@ local M = {}
 
 local FILTER_VALUE = 15
 
----@param value any
----@return string text
----@return boolean missing
-local function display(value)
-	if value == nil or value == vim.NIL then
-		return "-", true
-	end
-
-	if type(value) == "table" and vim.islist(value) then
-		local parts = {}
-		for _, v in ipairs(value) do
-			parts[#parts + 1] = record.tostring(v)
-		end
-		return util.oneline(table.concat(parts, ", ")), false
-	end
-
-	return util.oneline(record.tostring(value)), false
-end
-
 ---@param lines string[]
 ---@param hls LensHighlight[]
----@param query string
+---@param view LensViewConfig
+---@param source LensSource
 ---@param language LensLanguage
 ---@param range string
 ---@param width integer
-local function search(lines, hls, query, language, range, width)
-	local right = language.label .. "  " .. icons.clock .. " " .. range .. " "
+local function search(lines, hls, view, source, language, range, width)
+	local query = view.query or ""
+	local place = source.name .. (view.target and (" " .. icons.prompt .. " " .. view.target) or "")
+	local right = place .. "   " .. language.label .. "  " .. icons.clock .. " " .. range .. " "
 	local prefix = " " .. icons.prompt .. " "
 	local room = width - util.width(right)
 	local empty = query == ""
@@ -51,11 +35,15 @@ local function search(lines, hls, query, language, range, width)
 	local line = util.pad(prefix .. body, room) .. right
 
 	local n = #lines
-	local clock = #line - #right + #language.label + 2
-	hls[#hls + 1] = { line = n, col = 1, end_col = 1 + #icons.prompt, group = "LensMuted" }
+	local start = #line - #right
+	local clock = start + #place + 3 + #language.label + 2
+	if view.target then
+		local col = start + #source.name + 1
+		hls[#hls + 1] = { line = n, col = col, end_col = col + #icons.prompt, group = "LensMuted" }
+	end
 	hls[#hls + 1] = { line = n, col = clock, end_col = clock + #icons.clock, group = "LensMuted" }
 	if empty then
-		hls[#hls + 1] = { line = n, col = #prefix, end_col = #prefix + #body, group = "LensMuted" }
+		hls[#hls + 1] = { line = n, col = 1, end_col = #prefix + #body, group = "LensMuted" }
 	end
 	lines[n + 1] = line
 end
@@ -134,60 +122,38 @@ end
 ---@param width integer
 ---@return integer first
 local function logs(lines, hls, records, view, language, width)
-	local names = view.columns or record.columns(records)
-	local widths = view.widths or {}
 	local fmt = config.options.ui.time_format
+	local content = display.new(records, {
+		columns = view.columns,
+		query = view.query,
+		language = language,
+		highlights = config.options.ui.highlights,
+		time_format = fmt,
+	})
+	local widths = view.widths or {}
 	local arrow = view.sort == "asc" and icons.ascending or icons.descending
 	local columns = {}
-	for i, name in ipairs(names) do
+	for i, name in ipairs(content.columns) do
 		local max = widths[name] or (name == "time" and util.width(time.format(time.now(), fmt)) or nil)
 		columns[i] = { label = name == "time" and (name .. " " .. arrow) or name, max = max }
 	end
 
-	local texts, missing = {}, {}
-	for r, rec in ipairs(records) do
-		texts[r], missing[r] = {}, {}
-		for i, name in ipairs(names) do
-			if name == "time" then
-				texts[r][i] = rec.time and time.format(rec.time, fmt) or "-"
-			elseif name == "document" then
-				local keys = vim.tbl_keys(rec.fields)
-				table.sort(keys)
-				local parts = {}
-				for j, key in ipairs(keys) do
-					parts[j] = key .. ": " .. display(rec.fields[key])
-				end
-				texts[r][i] = table.concat(parts, "  ")
-			else
-				texts[r][i], missing[r][i] = display(record.value(rec, name))
-			end
-		end
-	end
-
-	local grid = tbl.render(columns, texts, width)
+	local grid = tbl.render(columns, content.rows, width)
 	lines[#lines + 1] = grid.header
 
 	local first = #lines + 1
-	local rules = {}
-	for i, name in ipairs(names) do
-		rules[i] = highlight.rules(view.query, language.name, name, config.options.ui.highlights)
-	end
 	for r, line in ipairs(grid.lines) do
 		local n = #lines
-		for i, cell in ipairs(grid.cells[r]) do
-			if missing[r][i] or names[i] == "time" then
-				hls[#hls + 1] = { line = n, col = cell.from, end_col = cell.to, group = "LensMuted" }
-			else
-				for j, s in ipairs(highlight.spans(line:sub(cell.from + 1, cell.to), rules[i])) do
-					-- Later spans win where they overlap.
-					hls[#hls + 1] = {
-						line = n,
-						col = cell.from + s.from,
-						end_col = cell.from + s.to,
-						group = s.group or highlights.color(s.color),
-						priority = 200 + j,
-					}
-				end
+		for i, c in ipairs(grid.cells[r]) do
+			for j, s in ipairs(content.spans(i, line:sub(c.from + 1, c.to))) do
+				-- Later spans win where they overlap.
+				hls[#hls + 1] = {
+					line = n,
+					col = c.from + s.from,
+					end_col = c.from + s.to,
+					group = s.group,
+					priority = 200 + j,
+				}
 			end
 		end
 		lines[n + 1] = line
@@ -207,11 +173,11 @@ function M.filter_label(filter, max)
 	return filter.field .. ": " .. value
 end
 
----@param opts { view: LensViewConfig, language: LensLanguage, range: string, result: LensResult|string|nil, histogram: LensHistogramBar[]|false|nil, width: integer, height: integer }
+---@param opts { view: LensViewConfig, source: LensSource, language: LensLanguage, range: string, result: LensResult|string|nil, histogram: LensHistogramBar[]|false|nil, width: integer, height: integer }
 ---@return { lines: string[], hls: LensHighlight[], first: integer|nil, histogram_line: integer|nil }
 function M.render(opts)
 	local lines, hls = { "" }, {}
-	search(lines, hls, opts.view.query or "", opts.language, opts.range, opts.width)
+	search(lines, hls, opts.view, opts.source, opts.language, opts.range, opts.width)
 	filters(lines, hls, opts.view.filters or {}, opts.width)
 
 	local result = opts.result

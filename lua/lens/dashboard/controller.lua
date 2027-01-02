@@ -11,7 +11,7 @@ local query = require("lens.completion.query")
 local record = require("lens.core.logs.record")
 local results = require("lens.dashboard.render.results")
 local state = require("lens.dashboard.state")
-local statusline = require("lens.ui.statusline")
+local bar = require("lens.ui.statusline")
 local time = require("lens.core.logs.time")
 local ui = require("lens.ui.util")
 local util = require("lens.core.util")
@@ -20,7 +20,6 @@ local M = {}
 
 local RANGES = { "5m", "15m", "30m", "1h", "4h", "12h", "24h", "7d", "30d", "all" }
 local FOLLOW_MS = 2000
--- How far surrounding logs are looked for, each way.
 local SURROUNDING_MS = 60 * 60 * 1000
 
 local function stop_stream()
@@ -83,7 +82,7 @@ local function follow(id)
 		end, function(_, err)
 			state.stream = nil
 			state.following = false
-			statusline.notify(err or "Follow ended", err and "error" or nil)
+			bar.notify(err or "Follow ended", err and "error" or nil)
 		end)
 	end
 
@@ -99,6 +98,12 @@ local function filter_text(filter)
 	return (filter.negate and "NOT " or "") .. results.filter_label(filter)
 end
 
+---@return LensRecord[]
+local function page_records()
+	local result = state.result
+	return type(result) == "table" and result.records or {}
+end
+
 ---@param records LensRecord[]
 ---@param anchor { time: integer, fields: table<string, any> }
 local function focus(records, anchor)
@@ -109,18 +114,21 @@ local function focus(records, anchor)
 	end
 end
 
----Logs just before and after the anchor, oldest first, half a page each way.
+---@param req LensRequest
+---@return LensRequestStart
+local function searcher(req)
+	return function(done)
+		return providers.get(state.source.type).search(state.source, req, done)
+	end
+end
+
 ---@param req LensRequest
 ---@param anchor { time: integer, fields: table<string, any> }
 ---@param on_done fun(err: string|nil, result: LensResult|nil)
 local function search_around(req, anchor, on_done)
-	local provider = providers.get(state.source.type) --[[@as LensProvider]]
 	local size = math.floor(req.size / 2)
 	local function side(from, to, sort)
-		local side_req = vim.tbl_extend("force", req, { range = { from = from, to = to }, sort = sort, size = size })
-		return function(done)
-			return provider.search(state.source, side_req, done)
-		end
+		return searcher(vim.tbl_extend("force", req, { range = { from = from, to = to }, sort = sort, size = size }))
 	end
 
 	-- A log's time is cut to the millisecond, so the log itself can be up to 1ms later.
@@ -150,7 +158,6 @@ local function search_around(req, anchor, on_done)
 	end)
 end
 
----Sends the search, or the two around the anchor while its view is shown.
 ---@param req LensRequest
 ---@param on_done fun(err: string|nil, result: LensResult|nil)
 local function send(req, on_done)
@@ -158,9 +165,7 @@ local function send(req, on_done)
 	if anchor and anchor.view == state.view then
 		return search_around(req, anchor, on_done)
 	end
-	state.requests.run(function(done)
-		return providers.get(state.source.type).search(state.source, req, done)
-	end, on_done)
+	state.requests.run(searcher(req), on_done)
 end
 
 ---@param req LensRequest
@@ -244,7 +249,7 @@ local function under_cursor()
 	return result.records[i], total and (n .. " of " .. ui.number(total)) or n
 end
 
----@return { query: string, language: string, range: string, filters: LensFilter[], sort: "desc"|"asc" }
+---@return { query: string, language: LensLanguageName, range: string, filters: LensFilter[], sort: "desc"|"asc" }
 local function current()
 	return {
 		query = state.view.query or "",
@@ -255,7 +260,25 @@ local function current()
 	}
 end
 
----@param changes { query?: string, language?: string, range?: string, filters?: LensFilter[], sort?: "desc"|"asc", target?: string }
+---@param changes LensViewConfig
+---@return LensViewConfig
+local function search_view(changes)
+	local view = vim.tbl_extend("force", vim.deepcopy(state.view), changes)
+	view.name, view.key = nil, nil
+	return view
+end
+
+---@param items { name: string }[]
+---@return integer
+local function name_width(items)
+	local width = 0
+	for _, item in ipairs(items) do
+		width = math.max(width, ui.width(item.name))
+	end
+	return width
+end
+
+---@param changes { query?: string, language?: LensLanguageName, range?: string, filters?: LensFilter[], sort?: "desc"|"asc", target?: string }
 local function search(changes)
 	local now = current()
 	local wanted = vim.tbl_extend("force", now, changes)
@@ -267,9 +290,7 @@ local function search(changes)
 		return M.run()
 	end
 
-	local view = vim.tbl_extend("force", vim.deepcopy(state.view), wanted)
-	view.name, view.key = nil, nil
-	M.switch_view(view)
+	M.switch_view(search_view(wanted))
 end
 
 ---@return LensLanguage
@@ -339,7 +360,7 @@ function M.trace()
 			return search({ query = "", filters = { { field = name, value = value } }, sort = "asc" })
 		end
 	end
-	statusline.notify("No trace or request id on this log")
+	bar.notify("No trace or request id on this log")
 end
 
 function M.surrounding()
@@ -347,17 +368,15 @@ function M.surrounding()
 	if not rec then
 		return
 	elseif not rec.time then
-		return statusline.notify("This log has no time")
+		return bar.notify("This log has no time")
 	end
 
-	local view = vim.tbl_extend("force", vim.deepcopy(state.view), {
+	local view = search_view({
 		query = "",
 		filters = rec.stream or {},
 		range = time.iso(rec.time - SURROUNDING_MS) .. ".." .. time.iso(rec.time + SURROUNDING_MS),
 		sort = "asc",
 	})
-	view.name = nil
-	view.key = nil
 	state.following = false
 	state.anchor = { view = view, time = rec.time, fields = rec.fields }
 	M.switch_view(view)
@@ -368,7 +387,7 @@ function M.next_page()
 	if type(result) ~= "table" then
 		return
 	elseif not result.next then
-		return statusline.notify("No more results")
+		return bar.notify("No more results")
 	end
 
 	state.cursors[state.page + 1] = result.next
@@ -400,9 +419,8 @@ function M.edit_query()
 		prompt = M.language().label,
 		default = state.view.query or "",
 		complete = function(arglead, before)
-			local result = state.result
-			local records = type(result) == "table" and result.records or {}
-			return query.candidates({ language = M.language(), records = records, known = known }, arglead, before)
+			local ctx = { language = M.language(), records = page_records(), known = known }
+			return query.candidates(ctx, arglead, before)
 		end,
 		on_submit = function(text)
 			search({ query = vim.trim(text) })
@@ -415,7 +433,7 @@ function M.pick_history()
 		return entry.source == state.source.name
 	end, history.list())
 	if #entries == 0 then
-		return statusline.notify("No searches yet")
+		return bar.notify("No searches yet")
 	end
 
 	local labels, width, digits = {}, 0, 0
@@ -428,7 +446,7 @@ function M.pick_history()
 			label = vim.trim(label .. "   " .. #filters .. (#filters == 1 and " filter" or " filters"))
 		end
 		labels[entry] = label
-		width = math.max(width, ui.width(labels[entry]))
+		width = math.max(width, ui.width(label))
 		digits = math.max(digits, #(entry.total and ui.number(entry.total) or ""))
 	end
 
@@ -478,11 +496,7 @@ function M.cycle_view(delta)
 end
 
 function M.pick_source()
-	local width = 0
-	for _, source in ipairs(config.sources) do
-		width = math.max(width, ui.width(source.name))
-	end
-
+	local width = name_width(config.sources)
 	vim.ui.select(config.sources, {
 		prompt = "Source",
 		format_item = function(source)
@@ -499,19 +513,15 @@ end
 function M.pick_target()
 	local provider = providers.get(state.source.type) --[[@as LensProvider]]
 	if not provider.targets then
-		return statusline.notify("This source has nothing to pick")
+		return bar.notify("This source has nothing to pick")
 	end
 
 	provider.targets(state.source, state.request, function(err, targets)
 		if not targets then
-			return statusline.notify(err or "Nothing to pick", "error")
+			return bar.notify(err or "Nothing to pick", "error")
 		end
 
-		local width = 0
-		for _, target in ipairs(targets) do
-			width = math.max(width, ui.width(target.name))
-		end
-
+		local width = name_width(targets)
 		vim.ui.select(targets, {
 			prompt = "Index, container or file",
 			format_item = function(target)
@@ -546,7 +556,7 @@ end
 function M.pick_filter()
 	local filters = state.view.filters or {}
 	if #filters == 0 then
-		return statusline.notify("No filters")
+		return bar.notify("No filters")
 	end
 
 	local items = { "Clear all" }
@@ -567,10 +577,23 @@ end
 
 function M.refresh_fields()
 	if fields.is_open() then
-		local result = state.result
-		local records = type(result) == "table" and result.records or {}
+		local records = page_records()
 		fields.show(records, state.view.columns or record.columns(records), state.view.filters or {})
 	end
+end
+
+---@param field string
+function M.toggle_column(field)
+	local columns = state.view.columns or record.columns(page_records())
+	local rest = vim.tbl_filter(function(name)
+		return name ~= field
+	end, columns)
+	if #rest == #columns then
+		-- Before the last column, which gets the room that's left.
+		table.insert(rest, math.max(#rest, 1), field)
+	end
+	state.view.columns = rest
+	require("lens.dashboard").render()
 end
 
 function M.toggle_fields()
@@ -578,7 +601,8 @@ function M.toggle_fields()
 		return fields.close()
 	end
 
-	require("lens.dashboard.statusline").attach(fields.open(state.win, M.filter))
+	local win = fields.open(state.win, M.filter, M.toggle_column)
+	require("lens.dashboard.statusline").attach(win)
 	M.refresh_fields()
 end
 
@@ -626,7 +650,8 @@ function M.toggle_inspector()
 		return
 	end
 
-	require("lens.dashboard.statusline").attach(inspector.open(state.win, M.filter))
+	local win = inspector.open(state.win, M.filter)
+	require("lens.dashboard.statusline").attach(win)
 	M.refresh_inspector()
 end
 
@@ -637,7 +662,7 @@ function M.copy_log()
 	end
 
 	ui.yank_record(rec)
-	statusline.notify("Copied the log", "success")
+	bar.notify("Copied the log", "success")
 end
 
 return M

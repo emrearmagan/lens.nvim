@@ -66,21 +66,6 @@ local function to_records(lines, source, path, many)
 end
 
 ---@param source LensFileSource
----@param _ LensRequest|nil
----@param on_done fun(err: string|nil, targets: { name: string, description?: string }[]|nil)
----@return fun()|nil cancel
-function M.targets(source, _, on_done)
-	vim.schedule(function()
-		on_done(
-			nil,
-			vim.tbl_map(function(path)
-				return { name = path }
-			end, list_files(source))
-		)
-	end)
-end
-
----@param source LensFileSource
 ---@param req LensRequest
 ---@param on_done fun(err: string|nil, records: LensRecord[]|nil)
 ---@return fun()|nil cancel
@@ -96,7 +81,8 @@ local function read(source, req, on_done)
 		return nil
 	end
 	local max = source.max_lines or 5000
-	local pending, all, cancels = #files, {}, {}
+	local many = #files > 1
+	local pending, records, cancels = #files, {}, {}
 	local failed = false
 	for _, path in ipairs(files) do
 		cancels[#cancels + 1] = process.run({ "tail", "-n", tostring(max), path }, {}, function(err, stdout)
@@ -107,10 +93,10 @@ local function read(source, req, on_done)
 				failed = true
 				return on_done(err)
 			end
-			vim.list_extend(all, to_records(util.lines(stdout, max), source, path, #files > 1))
+			vim.list_extend(records, to_records(util.lines(stdout, max), source, path, many))
 			pending = pending - 1
 			if pending == 0 then
-				on_done(nil, all)
+				on_done(nil, records)
 			end
 		end)
 	end
@@ -119,6 +105,21 @@ local function read(source, req, on_done)
 			cancel()
 		end
 	end
+end
+
+---@param source LensFileSource
+---@param _ LensRequest|nil
+---@param on_done fun(err: string|nil, targets: { name: string, description?: string }[]|nil)
+---@return fun()|nil cancel
+function M.targets(source, _, on_done)
+	vim.schedule(function()
+		on_done(
+			nil,
+			vim.tbl_map(function(path)
+				return { name = path }
+			end, list_files(source))
+		)
+	end)
 end
 
 ---@param source LensFileSource
@@ -160,6 +161,7 @@ function M.follow(source, req, on_records, on_exit)
 	if #files == 0 then
 		return nil
 	end
+	local many = #files > 1
 	local current = files[1]
 	local cmd = { "tail", "-n", "0", "-F" }
 	vim.list_extend(cmd, files)
@@ -171,7 +173,7 @@ function M.follow(source, req, on_records, on_exit)
 		-- together, so a stack trace stays one record.
 		local records, group = {}, {}
 		local function flush()
-			vim.list_extend(records, to_records(group, source, current, #files > 1))
+			vim.list_extend(records, to_records(group, source, current, many))
 			group = {}
 		end
 		for _, line in ipairs(lines) do

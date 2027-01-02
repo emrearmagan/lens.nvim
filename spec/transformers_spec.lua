@@ -30,30 +30,16 @@ describe("transformers", function()
 		assert.are.same({ { fields = { n = 11 } }, { fields = { n = 21 } } }, out)
 	end)
 
-	it("sets the time from a field, or from a common one when missing", function()
-		local out = transformers.run({
-			{ fields = { ts = 1766937104 } },
-			{ fields = { time = "2020-01-01T00:00:00Z", created = "2025-12-28T15:51:44Z" } },
-			{ time = 5, fields = { time = "2020-01-01T00:00:00Z" } },
-		}, { { "time", field = "created" } })
-		assert.are.same({ 1766937104000, 1766937104000, 5 }, {
-			out[1].time,
-			out[2].time,
-			out[3].time,
-		})
-	end)
-
-	it("extracts fields from the message field", function()
+	it("extracts fields from a field", function()
 		local out = transformers.run({
 			{ fields = { message = '{"level":"error","http":{"status":503}}' } },
-			{ fields = { _msg = 'level=warn msg="disk full"' } },
-			{ fields = { log = "2025-12-28T15:51:44Z WARN slow user=42" } },
-		}, { { "extract" } })
+			{ fields = { message = 'level=warn msg="disk full"' } },
+			{ fields = { message = "2025-12-28T15:51:44Z WARN slow user=42" } },
+		}, { { "extract", field = "message" } })
 		assert.are.equal("error", out[1].fields.level)
 		assert.are.equal(503, out[1].fields["http.status"])
 		assert.are.equal("disk full", out[2].fields.msg)
-		assert.are.same({ "WARN", "42", nil }, { out[3].fields.level, out[3].fields.user, out[3].fields.message })
-		assert.are.equal(1766937104000, out[3].time)
+		assert.are.same({ "warn", "42" }, { out[3].fields.level, out[3].fields.user })
 	end)
 
 	it("extracts only the field it's given", function()
@@ -66,7 +52,7 @@ describe("transformers", function()
 
 	it("reads the line inside docker's log files", function()
 		local rec = parse.line('{"log":"level=info msg=started\\n","stream":"stdout","time":"2025-12-28T15:51:44Z"}')
-		local out = transformers.run({ rec }, { { "extract" } })
+		local out = transformers.run({ rec }, { { "extract", field = "log" } })
 		assert.are.same(
 			{ "info", "started", "stdout", 1766937104000 },
 			{ out[1].fields.level, out[1].fields.msg, out[1].fields.stream, out[1].time }

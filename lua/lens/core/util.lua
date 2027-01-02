@@ -9,7 +9,7 @@ function M.partial(fn, ...)
 	end
 end
 
----The item `delta` steps from `current`, wrapping around. Without `current`, 1 gives the first item and -1 the last.
+---Without `current`, 1 gives the first item and -1 the last.
 ---@generic T
 ---@param list T[]
 ---@param current any
@@ -49,7 +49,6 @@ function M.quote(s)
 	return '"' .. s:gsub("\\", "\\\\"):gsub('"', '\\"') .. '"'
 end
 
----Turns text into a pattern that matches it in any case: "err" becomes "[Ee][Rr][Rr]".
 ---@param s string
 ---@return string
 function M.caseless(s)

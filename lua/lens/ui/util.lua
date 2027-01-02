@@ -25,16 +25,16 @@ function M.truncate(s, width)
 		return s
 	end
 
-	if width <= 3 then
-		return ("..."):sub(1, width)
+	if width <= 2 then
+		return (".."):sub(1, width)
 	end
 
-	local out = vim.fn.strcharpart(s, 0, width - 3)
-	while M.width(out) > width - 3 do
+	local out = vim.fn.strcharpart(s, 0, width - 2)
+	while M.width(out) > width - 2 do
 		out = vim.fn.strcharpart(out, 0, vim.fn.strchars(out) - 1)
 	end
 
-	return out .. "..."
+	return out .. ".."
 end
 
 ---@param s string
@@ -130,11 +130,10 @@ function M.yank_record(rec)
 end
 
 ---@param value any
----@return string[] lines
----@return table<integer, string> paths
+---@return string[]
 function M.json(value)
-	local lines, paths = {}, {}
-	local function walk(v, indent, prefix, path, last)
+	local lines = {}
+	local function walk(v, indent, prefix, last)
 		local pad = string.rep("  ", indent)
 		local comma = last and "" or ","
 
@@ -158,20 +157,18 @@ function M.json(value)
 
 			for i, k in ipairs(keys) do
 				local child = list and "" or (vim.json.encode(tostring(k)) .. ": ")
-				local child_path = list and path or (path and (path .. "." .. k) or tostring(k))
-				walk(v[k], indent + 1, child, child_path, i == #keys)
+				walk(v[k], indent + 1, child, i == #keys)
 			end
 
 			lines[#lines + 1] = pad .. (list and "]" or "}") .. comma
 		else
 			local text = type(v) == "table" and (vim.islist(v) and "[]" or "{}") or vim.json.encode(v)
 			lines[#lines + 1] = pad .. prefix .. text .. comma
-			paths[#lines] = path
 		end
 	end
 
-	walk(value, 0, "", nil, true)
-	return lines, paths
+	walk(value, 0, "", true)
+	return lines
 end
 
 return M

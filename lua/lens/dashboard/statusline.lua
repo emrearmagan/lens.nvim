@@ -28,22 +28,26 @@ local function views(source)
 	for _, view in ipairs(source.views) do
 		local active = view == state.view
 		local label = (view.key and (view.key .. " ") or "") .. view.name .. (active and "*" or "")
-		out[#out + 1] = { label, active and "LensFooterActive" or nil }
+		out[#out + 1] = {
+			text = label,
+			group = active and "LensFooterActive" or nil,
+			short = not active and view.key or nil,
+		}
 	end
 
 	if not state.view.name then
-		out[#out + 1] = { "Search*", "LensFooterActive" }
+		out[#out + 1] = { text = "Search*", group = "LensFooterActive" }
 	end
 
 	return out
 end
 
----@return string left
----@return string right
+---@return LensSegment[] left
+---@return LensSegment[] right
 local function render()
 	local source = state.source
 	if not source then
-		return "", ""
+		return {}, {}
 	end
 
 	local right = {}
@@ -51,34 +55,25 @@ local function render()
 	if bars then
 		local fmt = "%b %d %H:%M:%S"
 		local logs = util.number(bars.count) .. (bars.count == 1 and " log" or " logs")
-		right[#right + 1] =
-			{ time.format(bars.from, fmt) .. " to " .. time.format(bars.to, fmt) .. ", " .. logs, "LensFooter" }
+		local range = time.format(bars.from, fmt) .. " to " .. time.format(bars.to, fmt) .. ", " .. logs
+		right[#right + 1] = { text = range, group = "LensFooter", short = "" }
 	end
 	if state.following then
-		right[#right + 1] = controller.at_newest() and { icons.dot .. " Live", "LensFooterSuccess" }
-			or { icons.dot .. " Paused", "LensFooter" }
+		right[#right + 1] = controller.at_newest() and { text = icons.dot .. " Live", group = "LensFooterSuccess" }
+			or { text = icons.dot .. " Paused", group = "LensFooterWarn" }
 	end
 	local result = state.result
 	if type(result) == "table" then
 		if result.warning then
-			right[#right + 1] = { result.warning, "LensFooterWarn" }
+			right[#right + 1] = { text = result.warning, group = "LensFooterWarn", short = "" }
 		end
 		if #result.records > 0 then
-			right[#right + 1] = { count(result), "LensFooter" }
+			right[#right + 1] = { text = count(result), group = "LensFooter", short = "" }
 		end
 	end
-	right[#right + 1] = { source.name }
-	if state.view.target then
-		right[#right + 1] = { state.view.target }
-	end
 
-	local line = bar.format(right)
-	local help = bar.help()
-	if help then
-		line = line .. "   " .. help
-	end
-
-	return bar.format(views(source)), line
+	right[#right + 1] = bar.help()
+	return views(source), right
 end
 
 local statusline = bar.new({

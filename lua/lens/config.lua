@@ -1,6 +1,5 @@
 local M = {}
 
----Sources by type, then by name: `victorialogs = { home = { url = ... } }`.
 ---@class LensSources
 ---@field elasticsearch? table<string, LensElasticsearchSource>
 ---@field opensearch? table<string, LensElasticsearchSource>
@@ -12,26 +11,11 @@ local M = {}
 ---@field command? table<string, LensCommandSource>
 ---@field [string] table<string, table> Sources of your own providers
 
----Example:
----  views = {
----    {
----      name = "Errors",
----      key = "1",
----      query = "level: error",
----      language = "kql",
----      filters = { { field = "service", value = "checkout" } },
----      columns = { "time", "service", "message" },
----      widths = { service = 20 },
----      range = "1h",
----      sort = "desc",
----      target = "logs-*",
----    },
----  }
 ---@class LensViewConfig
 ---@field name? string
 ---@field key? string
 ---@field query? string
----@field language? string
+---@field language? LensLanguageName
 ---@field filters? LensFilter[]
 ---@field columns? string[] Field names, plus "time" for the record's timestamp and "document" for all its fields
 ---@field widths? table<string, integer> Max width per column
@@ -85,13 +69,11 @@ M.defaults = {
 		logs = {
 			include = "+",
 			exclude = "!",
-			filters = "X",
-			toggle_column = "<Space>",
+			filters = "gf",
+			toggle_column = "x",
 			toggle_fields = "f",
-			move_column_left = "K",
-			move_column_right = "J",
 			time_range = "t",
-			source = "s",
+			source = "gs",
 			target = "gi",
 			sort = "S",
 			follow = "F",

@@ -92,7 +92,6 @@ local function from_number(n)
 	return math.floor(n * 1000)
 end
 
----"15m", "1h" or "7d" in ms.
 ---@param s string
 ---@return integer|nil
 local function duration(s)
@@ -143,7 +142,6 @@ function M.ago(ms, now)
 	return math.floor(seconds / 86400) .. "d ago"
 end
 
----Reads a timestamp that starts at `init`. Times without a zone are local time.
 ---@param s string
 ---@param init? integer
 ---@return integer|nil ms
@@ -167,16 +165,9 @@ function M.parse_at(s, init)
 	if mon and MONTHS[mon:lower()] then
 		return finish(s, pos, os.date("%Y"), MONTHS[mon:lower()], d, hh, mi, ss)
 	end
-	-- 15:51:44.123 (today)
-	hh, mi, ss, pos = s:match("^(%d%d):(%d%d):(%d%d)()", init)
-	if hh then
-		local today = os.date("*t")
-		return finish(s, pos, today.year, today.month, today.day, hh, mi, ss)
-	end
 	return nil, nil
 end
 
----Reads a time from a field value: a number, a numeric string, "now" or a timestamp.
 ---@param value any
 ---@return integer|nil ms
 function M.parse(value)
@@ -189,13 +180,9 @@ function M.parse(value)
 	if value:match("^%d+%.?%d*$") and #value >= 9 then
 		return from_number(tonumber(value))
 	end
-	if value == "now" then
-		return M.now()
-	end
 	return (M.parse_at(vim.trim(value), 1))
 end
 
----Turns a range like "15m" into from and to.
 ---@param spec string "15m", "all", "now-2h..now-1h" or "<time>..<time>"
 ---@param now? integer
 ---@return LensRange|nil range
@@ -230,7 +217,6 @@ function M.format(ms, fmt)
 	return os.date(fmt, sec) --[[@as string]]
 end
 
----UTC in ISO format, like 2026-01-02T10:00:00.000Z.
 ---@param ms integer
 ---@return string
 function M.iso(ms)

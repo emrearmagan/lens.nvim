@@ -6,6 +6,7 @@
 ---@field fields LensFields
 ---@field raw any The original line or document
 ---@field stream? LensFilter[] The log's own stream, for the logs around it
+---@field derived? table<string, true> Fields a transform step added
 
 ---@class LensFilter
 ---@field field string
@@ -18,7 +19,7 @@
 
 ---@class LensRequest
 ---@field query string
----@field language string
+---@field language LensLanguageName
 ---@field filters LensFilter[]
 ---@field range LensRange
 ---@field sort "desc"|"asc"

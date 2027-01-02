@@ -80,6 +80,7 @@ local function format(level, message, context)
 	return mask(line) .. "\n"
 end
 
+-- Needs Neovim 0.13, older versions write nothing.
 local log = vim.log.new
 	and vim.log.new({
 		name = "lens",

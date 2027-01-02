@@ -11,7 +11,7 @@
 local http = require("lens.core.http")
 local oauth = require("lens.core.oauth")
 
----A string, or a function that returns one. The function runs once, and again after a 401 or 403.
+---The function runs once, and again after a 401 or 403.
 ---@alias LensSecret string|fun(): string
 
 local M = {}
