@@ -4,12 +4,25 @@ local M = {}
 
 local MAX_WIDTH = 40
 local MIN_WIDTH = 6
-local MIN_LAST = 10
 
 ---@class LensTable
 ---@field header string
 ---@field lines string[]
 ---@field cells { from: integer, to: integer }[][] Byte ranges
+
+---@param label string
+---@param width integer
+---@return string
+local function fit(label, width)
+	while util.width(label) > width do
+		local cut = label:find("[./]")
+		if not cut then
+			break
+		end
+		label = label:sub(cut + 1)
+	end
+	return label
+end
 
 ---@param columns { label: string, max?: integer }[]
 ---@param rows string[][]
@@ -17,24 +30,24 @@ local MIN_LAST = 10
 ---@return LensTable
 function M.render(columns, rows, width)
 	local n = #columns
-	local widths, mins = {}, {}
+	local labels, widths, mins = {}, {}, {}
 	-- One space of margin, two between columns.
-	local used = 1 + 2 * (n - 1) + MIN_LAST
-	for i = 1, n - 1 do
-		local col = columns[i]
-		local w = util.width(col.label)
+	local used = 1 + 2 * (n - 1)
+	for i, col in ipairs(columns) do
+		local content = 0
 		for _, row in ipairs(rows) do
-			w = math.max(w, util.width(row[i]))
+			content = math.max(content, util.width(row[i]))
 		end
-		w = math.min(w, col.max or MAX_WIDTH)
-		widths[i] = w
-		mins[i] = col.max and w or math.min(MIN_WIDTH, w)
-		used = used + w
+		labels[i] = fit(col.label, math.min(content, col.max or content))
+		local w = math.max(util.width(labels[i]), content)
+		widths[i] = math.min(w, col.max or (i < n and MAX_WIDTH or w))
+		mins[i] = col.max and widths[i] or math.min(MIN_WIDTH, widths[i])
+		used = used + widths[i]
 	end
 
 	while used > width do
 		local widest
-		for i = 1, n - 1 do
+		for i = 1, n do
 			if widths[i] > mins[i] and (not widest or widths[i] > widths[widest]) then
 				widest = i
 			end
@@ -47,8 +60,6 @@ function M.render(columns, rows, width)
 		used = used - 1
 	end
 
-	widths[n] = math.max(MIN_LAST, width - used + MIN_LAST)
-
 	local function line(texts)
 		local out, cells = " ", {}
 		for i = 1, n do
@@ -60,9 +71,6 @@ function M.render(columns, rows, width)
 		return out, cells
 	end
 
-	local labels = vim.tbl_map(function(col)
-		return col.label
-	end, columns)
 	local out = { header = (line(labels)), lines = {}, cells = {} }
 	for r, row in ipairs(rows) do
 		out.lines[r], out.cells[r] = line(row)
