@@ -134,8 +134,14 @@ local function draw()
 
 	local list, columns = names()
 	for i, name in ipairs(list) do
-		if i == columns + 1 and columns > 0 then
-			lines[#lines + 1] = ""
+		local title = i == 1 and columns > 0 and "Columns"
+			or i == columns + 1 and ("Fields (" .. #list - columns .. ")")
+		if title then
+			if i > 1 then
+				lines[#lines + 1] = ""
+			end
+			hls[#hls + 1] = { line = #lines, col = 0, end_col = #title + 1, group = "LensMuted" }
+			lines[#lines + 1] = " " .. title
 		end
 
 		local open = is_open(name)
