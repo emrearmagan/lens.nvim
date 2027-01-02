@@ -167,16 +167,10 @@ function M.parse_at(s, init)
 	if mon and MONTHS[mon:lower()] then
 		return finish(s, pos, os.date("%Y"), MONTHS[mon:lower()], d, hh, mi, ss)
 	end
-	-- 15:51:44.123 (today)
-	hh, mi, ss, pos = s:match("^(%d%d):(%d%d):(%d%d)()", init)
-	if hh then
-		local today = os.date("*t")
-		return finish(s, pos, today.year, today.month, today.day, hh, mi, ss)
-	end
 	return nil, nil
 end
 
----Reads a time from a field value: a number, a numeric string, "now" or a timestamp.
+---Reads a time from a field value: a number, a numeric string or a timestamp.
 ---@param value any
 ---@return integer|nil ms
 function M.parse(value)
@@ -188,9 +182,6 @@ function M.parse(value)
 	end
 	if value:match("^%d+%.?%d*$") and #value >= 9 then
 		return from_number(tonumber(value))
-	end
-	if value == "now" then
-		return M.now()
 	end
 	return (M.parse_at(vim.trim(value), 1))
 end

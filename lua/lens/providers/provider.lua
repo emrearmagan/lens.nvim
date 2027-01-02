@@ -5,8 +5,10 @@
 --     languages = { require("lens.core.languages").kql },
 --     search = function(source, req, on_done)
 --       -- Ask source.url for req.query in req.range, req.size records from req.cursor.
+--       local records = { { time = 1767000000000, fields = { level = "error", message = "boom" } } }
 --       on_done(nil, {
---         records = { { time = 1767000000000, fields = { level = "error", message = "boom" } } },
+--         -- The source's transform steps. They can drop logs, so work out `next` before.
+--         records = require("lens.transformers").run(records, source.transform, source),
 --         next = nil, -- cursor of the next page, nil on the last one
 --       })
 --     end,

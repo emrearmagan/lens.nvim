@@ -37,6 +37,17 @@ local function is_open(name)
 	return false
 end
 
+---@param name string
+---@return boolean
+local function derived(name)
+	for _, rec in ipairs(state.records) do
+		if rec.derived and rec.derived[name] then
+			return true
+		end
+	end
+	return false
+end
+
 -- Table columns first, then the rest. Filtered fields stay even when the page has none.
 ---@return string[] names
 ---@return integer columns
@@ -148,6 +159,9 @@ local function draw()
 		local icon = open and icons.expanded or icons.collapsed
 		local prefix = " " .. icon .. " "
 		hls[#hls + 1] = { line = #lines, col = 1, end_col = 1 + #icon, group = "LensMuted" }
+		if derived(name) then
+			hls[#hls + 1] = { line = #lines, col = #prefix, end_col = #prefix + #name, group = "LensMuted" }
+		end
 		for _, f in ipairs(state.filters) do
 			if f.field == name and f.value == nil then
 				hls[#hls + 1] =

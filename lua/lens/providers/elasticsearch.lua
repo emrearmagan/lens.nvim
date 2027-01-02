@@ -29,7 +29,7 @@ local http = require("lens.core.http")
 local languages = require("lens.core.languages")
 local kql = require("lens.core.languages.kql_parser")
 local mcp = require("lens.providers.mcp")
-local record = require("lens.core.logs.record")
+local parse = require("lens.core.logs.parse")
 local time = require("lens.core.logs.time")
 local transformers = require("lens.transformers")
 
@@ -360,7 +360,7 @@ end
 ---@param hit { _id: string, _index: string, _source?: table<string, any> }
 ---@return LensRecord
 local function to_record(source, hit)
-	local fields = record.flatten(hit._source or {})
+	local fields = parse.flatten(hit._source or {})
 	fields._id = hit._id
 	fields._index = hit._index
 

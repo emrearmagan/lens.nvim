@@ -114,12 +114,11 @@ end
 ---@param anchor { time: integer, fields: table<string, any> }
 ---@param on_done fun(err: string|nil, result: LensResult|nil)
 local function search_around(req, anchor, on_done)
-	local provider = providers.get(state.source.type) --[[@as LensProvider]]
 	local size = math.floor(req.size / 2)
 	local function side(from, to, sort)
 		local side_req = vim.tbl_extend("force", req, { range = { from = from, to = to }, sort = sort, size = size })
 		return function(done)
-			return provider.search(state.source, side_req, done)
+			return providers.get(state.source.type).search(state.source, side_req, done)
 		end
 	end
 

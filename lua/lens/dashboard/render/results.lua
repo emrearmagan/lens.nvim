@@ -159,7 +159,7 @@ local function logs(lines, hls, records, view, language, width)
 				end
 				texts[r][i] = table.concat(parts, "  ")
 			else
-				texts[r][i], missing[r][i] = display(record.value(rec, name))
+				texts[r][i], missing[r][i] = display(rec.fields[name])
 			end
 		end
 	end

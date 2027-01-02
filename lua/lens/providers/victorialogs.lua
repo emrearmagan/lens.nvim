@@ -19,6 +19,7 @@ local client = require("lens.providers.client")
 local http = require("lens.core.http")
 local languages = require("lens.core.languages")
 local mcp = require("lens.providers.mcp")
+local parse = require("lens.core.logs.parse")
 local record = require("lens.core.logs.record")
 local time = require("lens.core.logs.time")
 local transformers = require("lens.transformers")
@@ -193,7 +194,7 @@ function M.search(source, req, on_done)
 				return on_done(jerr)
 			end
 
-			local fields = record.flatten(obj)
+			local fields = parse.flatten(obj)
 			records[#records + 1] = {
 				time = time.parse(fields._time),
 				fields = fields,

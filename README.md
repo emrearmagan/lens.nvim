@@ -273,12 +273,12 @@ elasticsearch = {
 },
 ```
 
-| Source        | The server needs                                                                                                                                                                                                                                                      |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| elasticsearch | a `search` tool that takes `index` and the query DSL as an object, and returns the raw search response. The index picker lists the indices and data streams with logs in the time range, or in the default `range` for `all`, and fields come from the logs on screen |
-| opensearch    | the `GenericOpenSearchApiTool` of the [OpenSearch MCP server](https://github.com/opensearch-project/opensearch-mcp-server-py)                                                                                                                                         |
-| victorialogs  | the `query`, `field_names` and `hits` tools, like the [VictoriaLogs MCP server](https://github.com/VictoriaMetrics/mcp-victorialogs)                                                                                                                                  |
-| loki          | the `query_loki_logs` and `list_loki_label_names` tools of [mcp-grafana](https://github.com/grafana/mcp-grafana). Set `transport.datasource` to the Loki data source's UID if Grafana has more than one                                                               |
+| Source        | The server needs                                                                                                                                                                                        |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| elasticsearch | a `search` tool that takes `index` and the query DSL as an object, and returns the raw search response                                                                                                  |
+| opensearch    | the `GenericOpenSearchApiTool` of the [OpenSearch MCP server](https://github.com/opensearch-project/opensearch-mcp-server-py)                                                                           |
+| victorialogs  | the `query`, `field_names` and `hits` tools, like the [VictoriaLogs MCP server](https://github.com/VictoriaMetrics/mcp-victorialogs)                                                                    |
+| loki          | the `query_loki_logs` and `list_loki_label_names` tools of [mcp-grafana](https://github.com/grafana/mcp-grafana). Set `transport.datasource` to the Loki data source's UID if Grafana has more than one |
 
 </details>
 
@@ -294,8 +294,10 @@ require("lens").register_provider("clickhouse", {
 
   -- Required. Search with req.query, req.range, req.filters, req.sort, req.size and req.cursor.
   search = function(source, req, on_done)
+    local records = { { time = 1767000000000, fields = { level = "error", message = "boom" } } }
     on_done(nil, {
-      records = { { time = 1767000000000, fields = { level = "error", message = "boom" } } },
+      -- The source's transform steps. They can drop logs, so work out `next` before.
+      records = require("lens.transformers").run(records, source.transform, source),
       next = 100, -- cursor of the next page, nil on the last one
     })
   end,
@@ -391,13 +393,14 @@ error _stream:{app="api"} | fields _time, _msg
 
 ## Transformers
 
-Transformers reshape logs before you see them. Fields they add can be used in `columns`, but only Docker, files and commands can search them.
+Transformers reshape logs before you see them. On Docker, files and commands you can search the fields they add. On Elasticsearch, VictoriaLogs and Loki you can only see them. The fields panel shows them in grey.
 
 Plain lines from Docker, files, commands and Loki are already split into fields:
 
-- JSON, even after a prefix like a timestamp
+- JSON
 - logfmt, like `level=info msg="hello"`
-- text: a leading timestamp becomes `time`, a word like `ERROR` or `[warn]` becomes `level`, and `key=value` pairs become fields
+- Apache and nginx access logs: `client`, `method`, `path`, `status`, `bytes` and more
+- text: a leading timestamp becomes `time`, a level word near the start like `ERROR`, `WRN` or `[warning]` becomes `level` as `error` or `warn`, and `key=value` pairs become fields
 
 The time comes from a field like `@timestamp`, `time` or `ts`. Lines in any other format end up in `message`.
 
@@ -405,22 +408,17 @@ To pull more fields out of `message`, add `transform` to the source. Its steps r
 
 ```lua
 -- Your own step: gets one log and its options, returns the log or nil to drop it.
-require("lens").register_transformer("rename", function(rec, opts)
-  rec.fields[opts.to], rec.fields[opts.from] = rec.fields[opts.from], nil
-  return rec
+require("lens").register_transformer("drop", function(rec, opts)
+  return rec.fields[opts.field] ~= opts.value and rec or nil
 end)
 
 transform = {
-  { "extract" }, -- parse the message field (message, msg, _msg, log or line), or pick one with field = "data"
-  { "time", field = "created" }, -- take the time from this field
-  { "rename", from = "msg", to = "message" }, -- the step registered above
-  function(rec) -- the same inline
-    if rec.fields.level == "debug" then
-      return nil
-    end
-
+  { "extract", field = "message" }, -- parse the JSON, logfmt or text inside this field
+  { "rename", from = "msg", to = "message" },
+  { "pattern", field = "message", pattern = "^(%u+) (%S+)", into = { "method", "path" } }, -- one field per capture
+  { "drop", field = "level", value = "debug" }, -- the step registered above
+  function(rec) -- or inline
     rec.fields.host = rec.fields.host or "local"
-    rec.fields.method, rec.fields.path = (rec.fields.message or ""):match("^(%u+) (%S+)")
     return rec
   end,
 },
@@ -488,9 +486,9 @@ keymaps = {
     source = "gs",
     target = "gi", -- index, container or file
     sort = "S", -- newest or oldest first
-    follow = "F", -- new logs as they come. Docker, files and commands stream them, the rest search every 2s
+    follow = "F", -- new logs as they come
     trace = "T", -- logs with the same trace or request id
-    surrounding = "C", -- logs just before and after this one, from the same stream in VictoriaLogs and Loki
+    surrounding = "C", -- logs just before and after this one
     history = "gh", -- recent searches
   },
 }
