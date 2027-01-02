@@ -19,7 +19,7 @@
 
 ---@class LensRequest
 ---@field query string
----@field language string
+---@field language LensLanguageName
 ---@field filters LensFilter[]
 ---@field range LensRange
 ---@field sort "desc"|"asc"

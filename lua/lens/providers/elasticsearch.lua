@@ -108,7 +108,7 @@ local function match(filter)
 end
 
 ---@param text string
----@param language string
+---@param language LensLanguageName
 ---@return LensEsQuery|nil clause
 ---@return string|nil err
 local function clause_of(text, language)

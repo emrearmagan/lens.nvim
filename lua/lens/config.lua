@@ -31,7 +31,7 @@ local M = {}
 ---@field name? string
 ---@field key? string
 ---@field query? string
----@field language? string
+---@field language? LensLanguageName
 ---@field filters? LensFilter[]
 ---@field columns? string[] Field names, plus "time" for the record's timestamp and "document" for all its fields
 ---@field widths? table<string, integer> Max width per column

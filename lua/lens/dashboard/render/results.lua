@@ -1,5 +1,5 @@
 local config = require("lens.config")
-local highlight = require("lens.core.logs.highlight")
+local display = require("lens.ui.display")
 local highlights = require("lens.ui.highlights")
 local histogram = require("lens.ui.histogram")
 local icons = require("lens.ui.icons")
@@ -13,25 +13,6 @@ local util = require("lens.ui.util")
 local M = {}
 
 local FILTER_VALUE = 15
-
----@param value any
----@return string text
----@return boolean missing
-local function display(value)
-	if value == nil or value == vim.NIL then
-		return "-", true
-	end
-
-	if type(value) == "table" and vim.islist(value) then
-		local parts = {}
-		for _, v in ipairs(value) do
-			parts[#parts + 1] = record.tostring(v)
-		end
-		return util.oneline(table.concat(parts, ", ")), false
-	end
-
-	return util.oneline(record.tostring(value)), false
-end
 
 ---@param lines string[]
 ---@param hls LensHighlight[]
@@ -134,60 +115,38 @@ end
 ---@param width integer
 ---@return integer first
 local function logs(lines, hls, records, view, language, width)
-	local names = view.columns or record.columns(records)
+	local content = display.new(records, {
+		columns = view.columns,
+		query = view.query,
+		language = language,
+		highlights = config.options.ui.highlights,
+		time_format = config.options.ui.time_format,
+	})
 	local widths = view.widths or {}
 	local fmt = config.options.ui.time_format
 	local arrow = view.sort == "asc" and icons.ascending or icons.descending
 	local columns = {}
-	for i, name in ipairs(names) do
+	for i, name in ipairs(content.columns) do
 		local max = widths[name] or (name == "time" and util.width(time.format(time.now(), fmt)) or nil)
 		columns[i] = { label = name == "time" and (name .. " " .. arrow) or name, max = max }
 	end
 
-	local texts, missing = {}, {}
-	for r, rec in ipairs(records) do
-		texts[r], missing[r] = {}, {}
-		for i, name in ipairs(names) do
-			if name == "time" then
-				texts[r][i] = rec.time and time.format(rec.time, fmt) or "-"
-			elseif name == "document" then
-				local keys = vim.tbl_keys(rec.fields)
-				table.sort(keys)
-				local parts = {}
-				for j, key in ipairs(keys) do
-					parts[j] = key .. ": " .. display(rec.fields[key])
-				end
-				texts[r][i] = table.concat(parts, "  ")
-			else
-				texts[r][i], missing[r][i] = display(rec.fields[name])
-			end
-		end
-	end
-
-	local grid = tbl.render(columns, texts, width)
+	local grid = tbl.render(columns, content.rows, width)
 	lines[#lines + 1] = grid.header
 
 	local first = #lines + 1
-	local rules = {}
-	for i, name in ipairs(names) do
-		rules[i] = highlight.rules(view.query, language.name, name, config.options.ui.highlights)
-	end
 	for r, line in ipairs(grid.lines) do
 		local n = #lines
-		for i, cell in ipairs(grid.cells[r]) do
-			if missing[r][i] or names[i] == "time" then
-				hls[#hls + 1] = { line = n, col = cell.from, end_col = cell.to, group = "LensMuted" }
-			else
-				for j, s in ipairs(highlight.spans(line:sub(cell.from + 1, cell.to), rules[i])) do
-					-- Later spans win where they overlap.
-					hls[#hls + 1] = {
-						line = n,
-						col = cell.from + s.from,
-						end_col = cell.from + s.to,
-						group = s.group or highlights.color(s.color),
-						priority = 200 + j,
-					}
-				end
+		for i, c in ipairs(grid.cells[r]) do
+			for j, s in ipairs(content.spans(i, line:sub(c.from + 1, c.to))) do
+				-- Later spans win where they overlap.
+				hls[#hls + 1] = {
+					line = n,
+					col = c.from + s.from,
+					end_col = c.from + s.to,
+					group = s.group,
+					priority = 200 + j,
+				}
 			end
 		end
 		lines[n + 1] = line

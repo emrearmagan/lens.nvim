@@ -9,7 +9,7 @@ local LIMIT = 100
 ---@class LensHistoryEntry
 ---@field query string
 ---@field source string
----@field language string
+---@field language LensLanguageName
 ---@field filters? LensFilter[]
 ---@field total? integer
 ---@field time integer
@@ -21,7 +21,7 @@ function M.list()
 	return type(list) == "table" and list or {}
 end
 
----@param entry { query: string, source: string, language: string, filters?: LensFilter[], total?: integer }
+---@param entry { query: string, source: string, language: LensLanguageName, filters?: LensFilter[], total?: integer }
 function M.add(entry)
 	local filters = entry.filters and #entry.filters > 0 and entry.filters or nil
 	if vim.trim(entry.query) == "" and not filters then

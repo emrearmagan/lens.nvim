@@ -243,7 +243,7 @@ local function under_cursor()
 	return result.records[i], total and (n .. " of " .. ui.number(total)) or n
 end
 
----@return { query: string, language: string, range: string, filters: LensFilter[], sort: "desc"|"asc" }
+---@return { query: string, language: LensLanguageName, range: string, filters: LensFilter[], sort: "desc"|"asc" }
 local function current()
 	return {
 		query = state.view.query or "",
@@ -254,7 +254,7 @@ local function current()
 	}
 end
 
----@param changes { query?: string, language?: string, range?: string, filters?: LensFilter[], sort?: "desc"|"asc", target?: string }
+---@param changes { query?: string, language?: LensLanguageName, range?: string, filters?: LensFilter[], sort?: "desc"|"asc", target?: string }
 local function search(changes)
 	local now = current()
 	local wanted = vim.tbl_extend("force", now, changes)

@@ -1,16 +1,16 @@
--- Finds what to color in log text: levels, times, HTTP errors, your rules and your search words.
+-- Finds what to color in log text: levels, times, empty values, HTTP errors, your rules and your search words.
 --
 -- Usage:
---   highlight.rules(query, language, field, custom)   the built-in rules, then your custom ones, then the KQL search words for that field
+--   highlight.rules(query, language, field, custom)   the built-in rules, then your custom ones, then the search words for that field
 --   highlight.spans(text, rules)       where the rules match, in rule order, so later ones win
 --
 -- Example:
---   local rules = highlight.rules("timeout", "kql")
+--   local rules = highlight.rules("timeout", languages.kql)
 --   highlight.spans("db timeout ERROR", rules)
 --     { from = 11, to = 16, group = "LensError" }   ERROR
 --     { from = 3, to = 10, group = "LensMatch" }         timeout
 
-local kql = require("lens.core.languages.kql_parser")
+local languages = require("lens.core.languages")
 local search = require("lens.core.logs.search")
 local util = require("lens.core.util")
 
@@ -40,6 +40,7 @@ local RULES = {
 	{ pattern = "%d%d%d%d%-%d%d%-%d%dT?", group = "LensMuted" },
 	{ pattern = "%d%d:%d%d:%d%d[%.,]?%d*Z?", group = "LensMuted" },
 	{ pattern = "%d%d:%d%d:%d%d[%.,]?%d*[%+%-]%d%d:?%d%d", group = "LensMuted" },
+	{ pattern = "^%-%s*$", group = "LensMuted" },
 	status("4", "LensWarn"),
 	status("5", "LensError"),
 	level("trace", "LensMuted"),
@@ -53,44 +54,25 @@ local RULES = {
 	level("panic", "LensError"),
 }
 
----Patterns for the search words that match a field: plain words, like "timeout" in
----"timeout and level: error", and the words given for that field.
----@param query string
----@param field? string
----@return string[]
-local function search_patterns(query, field)
-	local out = {}
-	local function walk(n, negated)
-		if not n then
-			return
-		end
-		if n.kind == "and" or n.kind == "or" then
-			for _, item in ipairs(n.items) do
-				walk(item, negated)
-			end
-		elseif n.kind == "not" then
-			walk(n.item, not negated)
-		elseif n.kind == "match" and (not n.field or n.field == field) and not negated then
-			vim.list_extend(out, search.patterns(n))
-		end
-	end
-	walk(kql.parse(query), false)
-	return out
-end
-
 ---@param query? string
----@param language? string
+---@param language? LensLanguage
 ---@param field? string
 ---@param custom? LensHighlightRule[]
 ---@return LensHighlightRule[]
 function M.rules(query, language, field, custom)
 	local out = vim.list_extend({}, RULES)
 	vim.list_extend(out, custom or {})
-	if language == "kql" and query then
-		for _, pattern in ipairs(search_patterns(query, field)) do
-			out[#out + 1] = { pattern = pattern, group = "LensMatch" }
+
+	if language and query then
+		for _, term in ipairs(languages.terms(language, query)) do
+			if not term.field or term.field == field then
+				for _, pattern in ipairs(search.patterns(term)) do
+					out[#out + 1] = { pattern = pattern, group = "LensMatch" }
+				end
+			end
 		end
 	end
+
 	return out
 end
 

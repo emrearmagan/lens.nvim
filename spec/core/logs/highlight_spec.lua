@@ -1,4 +1,5 @@
 local highlight = require("lens.core.logs.highlight")
+local languages = require("lens.core.languages")
 
 local function groups(text, query, language, field, custom)
 	local out = {}
@@ -16,12 +17,15 @@ describe("highlight", function()
 
 	it("colors search words as whole words, not other fields or negated ones", function()
 		local query = "timeout and level: error and not retry"
-		assert.are.same({ "Timeout=LensMatch" }, groups("Timeout, retry later", query, "kql"))
-		assert.are.same({ "watch=LensMatch" }, groups("watching the watch", "watch", "kql"))
-		assert.are.same({ "watching=LensMatch", "watch=LensMatch" }, groups("watching the watch", "watch*", "kql"))
-		assert.are.same({ "succeeded=LensMatch" }, groups("succeeded", "message: succee*", "kql", "message"))
-		assert.are.same({}, groups("succeeded", "message: succee*", "kql", "host"))
-		assert.are.same({}, groups("timeout", "timeout", "lucene"))
+		assert.are.same({ "Timeout=LensMatch" }, groups("Timeout, retry later", query, languages.kql))
+		assert.are.same({ "watch=LensMatch" }, groups("watching the watch", "watch", languages.kql))
+		assert.are.same(
+			{ "watching=LensMatch", "watch=LensMatch" },
+			groups("watching the watch", "watch*", languages.kql)
+		)
+		assert.are.same({ "succeeded=LensMatch" }, groups("succeeded", "message: succee*", languages.kql, "message"))
+		assert.are.same({}, groups("succeeded", "message: succee*", languages.kql, "host"))
+		assert.are.same({}, groups("timeout", "timeout", languages.lucene))
 	end)
 
 	it("adds your rules after the built-in ones and stops on empty matches", function()
